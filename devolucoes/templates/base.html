@@ -31,6 +31,10 @@
 
     <button
         class="menu-toggle"
+        type="button"
+        aria-label="Abrir ou fechar menu"
+        aria-controls="sidebar"
+        aria-expanded="false"
         onclick="toggleMenu()"
     >
         ☰
@@ -51,6 +55,29 @@
                 </div>
 
             </div>
+
+            {% if user.is_authenticated %}
+
+            <form
+                method="post"
+                action="{% url 'logout' %}"
+                class="sair-form"
+            >
+
+                {% csrf_token %}
+
+                <span>{{ user.get_username }}</span>
+
+                <button
+                    type="submit"
+                    class="btn"
+                >
+                    Sair
+                </button>
+
+            </form>
+
+            {% endif %}
 
         </div>
 
@@ -171,6 +198,17 @@
         {% endblock %}
 
     </main>
+
+    <script>
+        function toggleMenu() {
+            const aberto = document
+                .getElementById("sidebar")
+                .classList.toggle("open");
+            document
+                .querySelector(".menu-toggle")
+                .setAttribute("aria-expanded", aberto);
+        }
+    </script>
 
 </body>
 

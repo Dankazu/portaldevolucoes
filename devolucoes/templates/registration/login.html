@@ -1,0 +1,132 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Entrar | Portal de Devoluções</title>
+
+    <link
+        rel="stylesheet"
+        href="{% static 'css/style.css' %}"
+    >
+
+</head>
+
+<body class="login-pagina">
+
+    <header class="login-marca">
+
+        <img
+            class="login-logo"
+            src="{% static 'img/logo-todomoda-branco.svg' %}"
+            alt="TODOMODA"
+            width="185"
+            height="21"
+        >
+
+        <p>Portal de Devoluções</p>
+
+    </header>
+
+    <main class="login-area">
+
+        <form
+            method="post"
+            class="login-form"
+        >
+
+            {% csrf_token %}
+
+            <h1>Entrar</h1>
+
+            <p class="login-ajuda">
+                Use seu usuário e senha do portal.
+            </p>
+
+            {% if form.errors %}
+
+                <p
+                    class="login-erro"
+                    role="alert"
+                >
+                    Usuário ou senha incorretos.
+                </p>
+
+            {% endif %}
+
+            <label for="id_username">Usuário</label>
+
+            <input
+                type="text"
+                id="id_username"
+                name="username"
+                value="{{ form.username.value|default_if_none:'' }}"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+                autofocus
+            >
+
+            <label for="id_password">Senha</label>
+
+            <div class="login-senha">
+
+                <input
+                    type="password"
+                    id="id_password"
+                    name="password"
+                    autocomplete="current-password"
+                    required
+                >
+
+                <button
+                    type="button"
+                    id="mostrar-senha"
+                    aria-controls="id_password"
+                >
+                    Mostrar
+                </button>
+
+            </div>
+
+            <input
+                type="hidden"
+                name="next"
+                value="{{ next }}"
+            >
+
+            <button
+                type="submit"
+                class="btn login-enviar"
+            >
+                Entrar
+            </button>
+
+        </form>
+
+    </main>
+
+    <script>
+        document
+            .getElementById("mostrar-senha")
+            .addEventListener("click", function () {
+                const senha = document.getElementById("id_password");
+                const mostrar = senha.type === "password";
+                senha.type = mostrar ? "text" : "password";
+                this.textContent = mostrar ? "Ocultar" : "Mostrar";
+            });
+    </script>
+
+</body>
+
+</html>

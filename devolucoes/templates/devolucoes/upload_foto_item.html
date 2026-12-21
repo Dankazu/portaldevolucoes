@@ -40,15 +40,19 @@ Anexar Foto
         <input
             type="file"
             name="foto"
+            id="foto"
             accept="image/*"
             required
         >
 
-        <br><br>
+        <p id="foto-status" role="status"></p>
+
+        <br>
 
         <button
             class="btn"
             type="submit"
+            id="foto-enviar"
         >
             Enviar
         </button>
@@ -56,5 +60,84 @@ Anexar Foto
     </form>
 
 </div>
+
+<script>
+// A Vercel recusa envios acima de cerca de 4,5 MB, antes de chegarem ao Django.
+// Por isso a foto e reduzida aqui, no navegador.
+(function () {
+    const LADO_MAXIMO = 1600;
+    const LIMITE_BYTES = 4 * 1024 * 1024;
+
+    const campo = document.getElementById("foto");
+    const aviso = document.getElementById("foto-status");
+    const botao = document.getElementById("foto-enviar");
+    let selecao = 0;
+
+    async function reduzir(arquivo) {
+        const imagem = await createImageBitmap(arquivo);
+        const escala = Math.min(
+            1,
+            LADO_MAXIMO / Math.max(imagem.width, imagem.height)
+        );
+        const tela = document.createElement("canvas");
+        tela.width = Math.max(1, Math.round(imagem.width * escala));
+        tela.height = Math.max(1, Math.round(imagem.height * escala));
+
+        const contexto = tela.getContext("2d");
+        contexto.fillStyle = "#fff";
+        contexto.fillRect(0, 0, tela.width, tela.height);
+        contexto.drawImage(imagem, 0, 0, tela.width, tela.height);
+
+        const blob = await new Promise(function (resolver) {
+            tela.toBlob(resolver, "image/jpeg", 0.8);
+        });
+        if (!blob) {
+            throw new Error("Falha ao converter a imagem");
+        }
+        const nome = arquivo.name.replace(/\.[^.]+$/, "") + ".jpg";
+        return new File([blob], nome, { type: "image/jpeg" });
+    }
+
+    campo.addEventListener("change", async function () {
+        const atual = ++selecao;
+        const original = campo.files[0];
+        aviso.textContent = "";
+        botao.disabled = false;
+        if (!original) {
+            return;
+        }
+
+        botao.disabled = true;
+        aviso.textContent = "Preparando a foto...";
+        let final = original;
+
+        try {
+            const reduzida = await reduzir(original);
+            if (atual !== selecao) {
+                return;
+            }
+            if (reduzida.size < original.size) {
+                const lista = new DataTransfer();
+                lista.items.add(reduzida);
+                campo.files = lista.files;
+                final = reduzida;
+            }
+        } catch (erro) {
+            if (atual !== selecao) {
+                return;
+            }
+        }
+
+        if (final.size > LIMITE_BYTES) {
+            campo.value = "";
+            aviso.textContent =
+                "Foto grande demais. Use uma imagem JPG ou PNG menor.";
+        } else {
+            aviso.textContent = "Foto pronta para enviar.";
+        }
+        botao.disabled = false;
+    });
+})();
+</script>
 
 {% endblock %}
