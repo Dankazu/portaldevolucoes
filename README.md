@@ -2,6 +2,13 @@
 
 Portal web desenvolvido em **Django** para gestão de solicitações de devolução, importação de produtos e lojas, leitura de XMLs de Nota Fiscal (NF-e), análise de divergências e fluxo de aprovações.
 
+## Arquitetura
+
+- **Aplicação**: Django 6.1 (Python 3.12+)
+- **Banco de dados (tabelas)**: **Supabase Postgres** (`lwafjbjbxgrljzrboerj`, região `sa-east-1`) com RLS ativado e acesso da Data API revogado para `anon`/`authenticated`
+- **Imagens / mídia (fotos das solicitações)**: **Cloudflare R2** (via protocolo S3 / `django-storages[s3]`)
+- **Desenvolvimento local**: fallback automático para `db.sqlite3` e pasta `media/` quando `DATABASE_URL` / variáveis `R2_*` não estão definidas
+
 ## Funcionalidades
 
 - **Solicitações de devolução**: abertura de solicitações por loja e motivo (`LOGISTICA`, `ENXOVAL`, `LOTE`), inclusão/remoção de itens e upload de fotos.
@@ -11,14 +18,6 @@ Portal web desenvolvido em **Django** para gestão de solicitações de devoluç
 - **Validação de XML (NF-e)**: leitura de XMLs de origem e devolução para conferência de SKU, EAN, CFOP e quantidades.
 - **Análise de divergências**: comparação automática entre os itens da devolução e os itens dos XMLs importados.
 - **Painel administrativo**: gestão completa pelo Django Admin.
-
-## Tecnologias
-
-- Python 3.12+
-- Django 6.1
-- SQLite (banco local de desenvolvimento)
-- Pandas / NumPy (importação de planilhas Excel)
-- Pillow (upload de imagens)
 
 ## Estrutura do Projeto
 
@@ -30,12 +29,14 @@ sistema_devolucao/
 ├── .gitignore
 ├── iniciar.bat
 ├── comandos.txt
-├── sistema_devolucao/        # Configurações principais do Django
+├── scripts/
+│   └── migrar_para_supabase.py  # Migra SQLite -> Supabase Postgres e fotos -> Cloudflare R2
+├── sistema_devolucao/           # Configurações principais do Django
 │   ├── settings.py
 │   ├── urls.py
 │   ├── asgi.py
 │   └── wsgi.py
-└── devolucoes/               # App principal
+└── devolucoes/                  # App principal
     ├── models.py
     ├── views.py
     ├── forms.py
@@ -51,7 +52,7 @@ sistema_devolucao/
     └── migrations/
 ```
 
-> Arquivos locais e sensíveis como `db.sqlite3`, `venv/`, planilhas `.xlsx` e fotos enviadas em `/solicitacoes/` são ignorados pelo `.gitignore`.
+> Arquivos locais e sensíveis como `.env`, `db.sqlite3`, `venv/`, planilhas `.xlsx` e fotos enviadas em `/solicitacoes/` são ignorados pelo `.gitignore`.
 
 ## Como Executar Localmente
 
@@ -73,27 +74,27 @@ sistema_devolucao/
    ```
    > Observação: para ler arquivos `.xlsx` com `pandas.read_excel`, também pode ser necessário instalar o engine `openpyxl` (`pip install openpyxl`).
 
-4. Configure as variáveis de ambiente (opcional em desenvolvimento):
-   - Use `.env.example` como referência para definir `DJANGO_SECRET_KEY`, `DJANGO_DEBUG` e `DJANGO_ALLOWED_HOSTS` em produção.
-   - Em desenvolvimento local, `settings.py` já possui valores padrão para `DEBUG=True`.
+4. Configure o arquivo `.env` a partir do `.env.example`:
+   - `DATABASE_URL`: encontrada no Supabase Dashboard → **Connect** (use *Session pooler* porta `5432` ou *Transaction pooler* porta `6543`; na porta `6543` o `settings.py` ativa automaticamente `DISABLE_SERVER_SIDE_CURSORS=True` e `CONN_MAX_AGE=0`).
+   - `R2_ACCOUNT_ID` / `R2_ENDPOINT_URL`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`: mesmas credenciais do Cloudflare R2 configuradas na Vercel.
+   - `R2_PUBLIC_DOMAIN` (opcional): se preenchido, gera URLs públicas diretas; se vazio, gera URLs assinadas temporárias.
 
-5. Aplique as migrations e crie um superusuário:
+5. Para migrar os dados existentes do `db.sqlite3` e as fotos locais para a nuvem:
+   ```powershell
+   python scripts/migrar_para_supabase.py
+   ```
+   Opções úteis:
+   ```powershell
+   python scripts/migrar_para_supabase.py --apenas-banco   # somente tabelas -> Supabase
+   python scripts/migrar_para_supabase.py --apenas-fotos   # somente fotos -> Cloudflare R2
+   python scripts/migrar_para_supabase.py --reset          # limpa tabelas no Supabase antes de reimportar
+   ```
+
+6. Verifique migrations e inicie o servidor:
    ```powershell
    python manage.py migrate
-   python manage.py createsuperuser
-   ```
-
-6. (Opcional) Importe as lojas a partir de uma planilha `Listado_Tiendas*.xlsx` na raiz do projeto:
-   ```powershell
-   python manage.py importar_lojas
-   ```
-
-7. Inicie o servidor:
-   ```powershell
    python manage.py runserver
    ```
-
-   No Windows, também é possível iniciar pelo arquivo `iniciar.bat` (ajuste o caminho caso o projeto esteja em outra pasta).
 
 ## Principais Rotas
 
@@ -113,5 +114,6 @@ sistema_devolucao/
 python manage.py check
 python manage.py makemigrations
 python manage.py migrate
+python manage.py importar_lojas
 python manage.py shell
 ```

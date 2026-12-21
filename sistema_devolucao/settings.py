@@ -13,8 +13,21 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 
+try:
+    from dotenv import load_dotenv
+except ImportError:
+    load_dotenv = None
+
+try:
+    import dj_database_url
+except ImportError:
+    dj_database_url = None
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+if load_dotenv is not None:
+    load_dotenv(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
@@ -80,13 +93,34 @@ WSGI_APPLICATION = 'sistema_devolucao.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
+# Em produção/Supabase, defina DATABASE_URL no .env.
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+
+if DATABASE_URL:
+    if dj_database_url is None:
+        raise ImportError(
+            'DATABASE_URL definida, mas dj-database-url não está instalado. '
+            'Execute: pip install -r requirements.txt'
+        )
+    # Supavisor Transaction Pooler (porta 6543) exige DISABLE_SERVER_SIDE_CURSORS e CONN_MAX_AGE=0
+    _is_transaction_pooler = ':6543' in DATABASE_URL
+    DATABASES = {
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=0 if _is_transaction_pooler else 600,
+            ssl_require=True,
+        )
     }
-}
+    if _is_transaction_pooler:
+        DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
@@ -124,6 +158,52 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Media files / Cloudflare R2 (protocolo S3)
+R2_ACCESS_KEY_ID = os.environ.get('R2_ACCESS_KEY_ID', '').strip()
+R2_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY', '').strip()
+R2_BUCKET_NAME = os.environ.get('R2_BUCKET_NAME', '').strip()
+R2_ACCOUNT_ID = os.environ.get('R2_ACCOUNT_ID', '').strip()
+R2_ENDPOINT_URL = (
+    os.environ.get('R2_ENDPOINT_URL', '').strip()
+    or (f'https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com' if R2_ACCOUNT_ID else '')
+)
+R2_PUBLIC_DOMAIN = (
+    os.environ.get('R2_PUBLIC_DOMAIN', '').strip()
+    .replace('https://', '')
+    .replace('http://', '')
+    .strip('/')
+)
+
+if R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY and R2_BUCKET_NAME and R2_ENDPOINT_URL:
+    _r2_options = {
+        'access_key': R2_ACCESS_KEY_ID,
+        'secret_key': R2_SECRET_ACCESS_KEY,
+        'bucket_name': R2_BUCKET_NAME,
+        'endpoint_url': R2_ENDPOINT_URL,
+        'region_name': 'auto',
+        'signature_version': 's3v4',
+        'default_acl': None,
+        'file_overwrite': False,
+        'querystring_auth': not bool(R2_PUBLIC_DOMAIN),
+    }
+    if R2_PUBLIC_DOMAIN:
+        _r2_options['custom_domain'] = R2_PUBLIC_DOMAIN
+
+    STORAGES = {
+        'default': {
+            'BACKEND': 'storages.backends.s3.S3Storage',
+            'OPTIONS': _r2_options,
+        },
+        'staticfiles': {
+            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+        },
+    }
+    if R2_PUBLIC_DOMAIN:
+        MEDIA_URL = f'https://{R2_PUBLIC_DOMAIN}/'
+else:
+    MEDIA_URL = '/media/'
+    MEDIA_ROOT = BASE_DIR / 'media'
 
 
 # Email
