@@ -1,9 +1,28 @@
+import io
+
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from PIL import Image
 
-from .models import Devolucao, ItemXMLOrigem, Loja, SolicitacaoDevolucao
+from .models import (
+    Devolucao,
+    ItemXMLOrigem,
+    Loja,
+    Produto,
+    SolicitacaoDevolucao,
+    TesteRegra,
+    VersaoRegra,
+)
+
+# Os testes nunca devem gravar no bucket real.
+STORAGES_TESTE = {
+    "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+    },
+}
 
 
 class LoginObrigatorioTests(TestCase):
@@ -29,7 +48,7 @@ class LoginObrigatorioTests(TestCase):
             codigo="SOL-00001", loja=self.loja, motivo="LOGISTICA",
             status="EM_ANALISE", criado_por=self.usuario,
         )
-        self.client.get(reverse("aprovar_solicitacao", args=[solicitacao.id]))
+        self.client.post(reverse("aprovar_solicitacao", args=[solicitacao.id]))
         solicitacao.refresh_from_db()
         self.assertEqual(solicitacao.status, "EM_ANALISE")
         self.assertFalse(Devolucao.objects.exists())
@@ -73,6 +92,352 @@ class ImportarXMLTests(TestCase):
             "devolucao": devolucao.id,
             "arquivos_xml": SimpleUploadedFile("nota.xml", xml),
         })
-        self.assertEqual(resposta.status_code, 200)
+        self.assertRedirects(
+            resposta, reverse("visualizar_devolucao", args=[devolucao.id])
+        )
         item = ItemXMLOrigem.objects.get(devolucao=devolucao)
         self.assertEqual((item.sku, item.quantidade), ("123", 2))
+
+
+def foto():
+    saida = io.BytesIO()
+    Image.new("RGB", (5, 5)).save(saida, "PNG")
+    return SimpleUploadedFile("foto.png", saida.getvalue(), "image/png")
+
+
+def nota(itens, numero="10", nome=None, chave=None):
+    produtos = "".join(
+        f"<det><prod><cProd>{sku}</cProd><cEAN>1</cEAN><CFOP>5202</CFOP>"
+        f"<qCom>{qtd}</qCom></prod></det>"
+        for sku, qtd in itens
+    )
+    xml = (
+        f'<NFe xmlns="http://www.portalfiscal.inf.br/nfe">'
+        f'<infNFe Id="{chave or "NFe" + numero}">'
+        f"<ide><nNF>{numero}</nNF></ide>{produtos}</infNFe></NFe>"
+    )
+    return SimpleUploadedFile(nome or f"nota{numero}.xml", xml.encode())
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class FluxoTests(TestCase):
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("chefe", password="x")
+        self.comum = User.objects.create_user("loja", password="x")
+        self.client.force_login(self.admin)
+        self.loja = Loja.objects.create(numero_loja="1", nome_loja="Loja 1")
+        for i in (1, 2, 3):
+            Produto.objects.create(
+                sku=f"8426370{i}", ean=f"779924704728{i}", familia="Acessórios"
+            )
+
+    def abrir(self, motivo="ENXOVAL"):
+        self.client.post(reverse("nova_solicitacao"), {
+            "loja": self.loja.id, "motivo": motivo, "observacao": "",
+        })
+        return SolicitacaoDevolucao.objects.order_by("-id").first()
+
+    def bipar(self, solicitacao, produto, vezes=1):
+        for _ in range(vezes):
+            resposta = self.client.post(
+                reverse("adicionar_item_solicitacao", args=[solicitacao.id]),
+                {"ean": f"779924704728{produto}"},
+            )
+        return resposta
+
+    def acao(self, nome, objeto):
+        resposta = self.client.post(reverse(nome, args=[objeto.id]))
+        objeto.refresh_from_db()
+        return resposta
+
+    def em_analise(self):
+        solicitacao = self.abrir()
+        self.bipar(solicitacao, 1, 2)
+        self.bipar(solicitacao, 2, 2)
+        self.bipar(solicitacao, 3, 3)
+        self.acao("finalizar_solicitacao", solicitacao)
+        self.assertEqual(solicitacao.status, "EM_ANALISE")
+        return solicitacao
+
+    def aprovada(self):
+        solicitacao = self.em_analise()
+        self.acao("aprovar_solicitacao", solicitacao)
+        return solicitacao.devolucoes_geradas.get()
+
+    def importar(self, devolucao, *arquivos):
+        return self.client.post(
+            reverse("importar_xml_devolucao", args=[devolucao.id]),
+            {"arquivos_xml": list(arquivos)}, follow=True,
+        )
+
+    def test_foto_obrigatoria_por_motivo(self):
+        for motivo, exige, tipo in (
+            ("LOGISTICA", True, "DEVLOG"),
+            ("LOTE", True, "DEVLOT"),
+            ("ENXOVAL", False, "DEVENX"),
+        ):
+            with self.subTest(motivo=motivo):
+                solicitacao = self.abrir(motivo)
+                self.acao("finalizar_solicitacao", solicitacao)
+                self.assertEqual(solicitacao.status, "ABERTA")
+                self.bipar(solicitacao, 1)
+                self.acao("finalizar_solicitacao", solicitacao)
+                if exige:
+                    self.assertEqual(solicitacao.status, "ABERTA")
+                    item = solicitacao.itemsolicitacao_set.get()
+                    self.client.post(
+                        reverse("upload_foto_item", args=[item.id]),
+                        {"foto": foto()},
+                    )
+                    self.acao("finalizar_solicitacao", solicitacao)
+                self.assertEqual(solicitacao.status, "EM_ANALISE")
+                self.acao("aprovar_solicitacao", solicitacao)
+                self.assertEqual(
+                    solicitacao.devolucoes_geradas.get().tipo, tipo
+                )
+
+    def test_aprovar_duas_vezes_gera_uma_devolucao(self):
+        solicitacao = self.em_analise()
+        self.acao("aprovar_solicitacao", solicitacao)
+        self.acao("aprovar_solicitacao", solicitacao)
+        self.assertEqual(solicitacao.devolucoes_geradas.count(), 1)
+
+    def test_so_aprova_o_que_esta_em_analise(self):
+        aberta = self.abrir()
+        self.acao("aprovar_solicitacao", aberta)
+        self.assertEqual(aberta.status, "ABERTA")
+
+        reprovada = self.em_analise()
+        resposta = self.acao("reprovar_solicitacao", reprovada)
+        self.assertRedirects(resposta, reverse("solicitacoes_em_analise"))
+        self.acao("aprovar_solicitacao", reprovada)
+        self.assertEqual(reprovada.status, "REPROVADA")
+        self.assertFalse(Devolucao.objects.exists())
+
+    def test_so_administrador_decide(self):
+        solicitacao = self.em_analise()
+        self.client.force_login(self.comum)
+        for nome in ("aprovar_solicitacao", "reprovar_solicitacao"):
+            self.acao(nome, solicitacao)
+            self.assertEqual(solicitacao.status, "EM_ANALISE")
+        for url in (
+            reverse("solicitacoes_em_analise"),
+            reverse("visualizar_solicitacao", args=[solicitacao.id]),
+        ):
+            self.assertNotContains(self.client.get(url), "Reprovar")
+
+    def test_link_nao_altera_dados(self):
+        solicitacao = self.em_analise()
+        for nome in (
+            "aprovar_solicitacao", "reprovar_solicitacao",
+            "finalizar_solicitacao",
+        ):
+            resposta = self.client.get(reverse(nome, args=[solicitacao.id]))
+            self.assertEqual(resposta.status_code, 405)
+
+    def test_nao_altera_itens_depois_de_enviar(self):
+        solicitacao = self.em_analise()
+        item = solicitacao.itemsolicitacao_set.first()
+        self.bipar(solicitacao, 1)
+        self.client.post(reverse("remover_item_solicitacao", args=[item.id]))
+        self.client.post(
+            reverse("upload_foto_item", args=[item.id]), {"foto": foto()}
+        )
+        self.assertEqual(
+            sum(solicitacao.itemsolicitacao_set.values_list(
+                "quantidade", flat=True)), 7,
+        )
+        self.assertFalse(item.fotos.exists())
+
+    def test_remover_item_em_aberto(self):
+        solicitacao = self.abrir()
+        self.bipar(solicitacao, 1)
+        item = solicitacao.itemsolicitacao_set.get()
+        self.client.post(reverse("remover_item_solicitacao", args=[item.id]))
+        self.assertFalse(solicitacao.itemsolicitacao_set.exists())
+
+    def test_ean_repetido_avisa(self):
+        Produto.objects.create(sku="99", ean="7799247047281", familia="B")
+        solicitacao = self.abrir()
+        self.assertContains(self.bipar(solicitacao, 1), "mais de um SKU")
+
+    def test_recusa_arquivo_que_nao_e_imagem(self):
+        solicitacao = self.abrir()
+        self.bipar(solicitacao, 1)
+        item = solicitacao.itemsolicitacao_set.get()
+        resposta = self.client.post(
+            reverse("upload_foto_item", args=[item.id]),
+            {"foto": SimpleUploadedFile("a.jpg", b"texto")},
+        )
+        self.assertContains(resposta, "não é uma imagem válida")
+        self.assertFalse(item.fotos.exists())
+
+    def test_registro_inexistente(self):
+        for nome in (
+            "visualizar_solicitacao", "visualizar_devolucao",
+            "adicionar_item_solicitacao", "upload_foto_item",
+        ):
+            resposta = self.client.get(reverse(nome, args=[9999]))
+            self.assertEqual(resposta.status_code, 404)
+
+    def test_comparacao_do_documento(self):
+        devolucao = self.aprovada()
+        self.importar(
+            devolucao,
+            nota([("0000084263701", "2.0000"), ("84263702", 1)], "10"),
+            nota([("84263704", 5)], "11"),
+        )
+        resposta = self.client.post(
+            reverse("analisar_divergencias"), {"devolucao": devolucao.id}
+        )
+        self.assertContains(resposta, "84263704")
+        self.assertEqual(
+            list(devolucao.divergencia_set.order_by("sku").values_list(
+                "sku", "quantidade_planilha", "quantidade_xml", "status")),
+            [
+                ("84263701", 2, 2, "OK"),
+                ("84263702", 2, 1, "DIVERGENTE"),
+                ("84263703", 3, 0, "NAO_ENCONTRADO_NO_XML"),
+                ("84263704", 0, 5, "EXISTE_APENAS_NO_XML"),
+            ],
+        )
+        self.assertEqual(
+            list(devolucao.itemdevolucao_set.order_by("sku").values_list(
+                "status_validacao", "divergencia")),
+            [("APROVADO", False), ("DIVERGENTE", True), ("DIVERGENTE", True)],
+        )
+
+        # Trocar o XML invalida a comparação anterior.
+        self.importar(devolucao, nota([("84263701", 2)], "12"))
+        self.assertFalse(devolucao.divergencia_set.exists())
+        self.assertEqual(
+            set(devolucao.itemdevolucao_set.values_list(
+                "status_validacao", flat=True)), {"PENDENTE"},
+        )
+
+    def test_xml_ruim_mantem_o_anterior(self):
+        devolucao = self.aprovada()
+        self.importar(devolucao, nota([("84263701", 2)]))
+        for ruim in (
+            SimpleUploadedFile("ruim.xml", b"<quebrado"),
+            SimpleUploadedFile("outro.xml", b"<a/>"),
+            nota([("84263701", "abc")], "20"),
+            nota([("84263701", "1.5")], "21"),
+        ):
+            self.importar(devolucao, nota([("84263702", 9)], "30"), ruim)
+            self.assertEqual(
+                list(ItemXMLOrigem.objects.values_list("sku", "quantidade")),
+                [("84263701", 2)],
+            )
+
+    def test_mesma_nota_nao_soma_em_dobro(self):
+        devolucao = self.aprovada()
+        resposta = self.importar(
+            devolucao,
+            nota([("84263701", 2)], nome="a.xml"),
+            nota([("84263701", 2)], nome="b.xml"),
+        )
+        self.assertContains(resposta, "Notas repetidas ignoradas: 1")
+        self.assertEqual(ItemXMLOrigem.objects.get().quantidade, 2)
+
+    def test_divergencias_sem_xml(self):
+        devolucao = self.aprovada()
+        resposta = self.client.post(
+            reverse("analisar_divergencias"), {"devolucao": devolucao.id}
+        )
+        self.assertContains(resposta, "Importe o XML desta devolução")
+        self.assertFalse(devolucao.divergencia_set.exists())
+
+
+class RegrasTests(TestCase):
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("chefe", password="x")
+        self.client.force_login(self.admin)
+
+    def publicar(self, texto, testes="", base=None):
+        if base is None:
+            base = VersaoRegra.objects.count()
+        return self.client.post(reverse("nova_versao_regras"), {
+            "titulo": "Resumo", "texto": texto, "testes": testes, "base": base,
+        }, follow=True)
+
+    def test_so_administrador(self):
+        self.publicar("## 1. Regra\nTexto sigiloso")
+        self.client.force_login(User.objects.create_user("loja", password="x"))
+        for url in (reverse("regras"), reverse("regras_versao", args=[1]),
+                    reverse("nova_versao_regras")):
+            resposta = self.client.get(url, follow=True)
+            self.assertRedirects(resposta, reverse("home"))
+            self.assertNotContains(resposta, "Texto sigiloso")
+            self.assertNotContains(resposta, "Regras de Negócio")
+
+    def test_pagina_vazia(self):
+        self.assertContains(
+            self.client.get(reverse("regras")), "Nenhuma versão publicada"
+        )
+
+    def test_mostra_onde_mudou(self):
+        self.publicar("## 1. Um\nNada muda aqui\n## 2. Dois\nPrazo de 10 dias\n| A | velho |")
+        resposta = self.publicar(
+            "## 1. Um\nNada muda aqui\n## 2. Dois\nPrazo de 30 dias\n| A | atual |"
+            "\n<script>x</script>"
+        )
+        for trecho in (
+            "<del>10</del><ins>30</ins>", "<del>velho</del><ins>atual</ins>",
+            "<ins>&lt;script&gt;x&lt;/script&gt;</ins>",
+        ):
+            self.assertContains(resposta, trecho)
+        self.assertNotContains(resposta, "Nada muda aqui")
+        completo = self.client.get(reverse("regras") + "?completo")
+        self.assertContains(completo, "Nada muda aqui")
+
+    def test_recusa_texto_igual_ou_desatualizado(self):
+        self.publicar("Texto")
+        self.assertContains(self.publicar("Texto"), "igual ao da versão atual")
+        self.assertContains(self.publicar("Outro", base=0), "Outra versão foi publicada")
+        self.assertEqual(VersaoRegra.objects.count(), 1)
+
+    def test_registra_resultado(self):
+        resposta = self.publicar(
+            "Texto",
+            "[Novo] Primeira\nAgora: funciona\nComo testar: clique\n\n[Alterado] Segunda",
+        )
+        self.assertContains(resposta, "<strong>Como testar:</strong> clique")
+        primeira, segunda = TesteRegra.objects.all()
+        self.assertEqual(
+            (primeira.tipo, primeira.titulo, segunda.tipo),
+            ("Novo", "Primeira", "Alterado"),
+        )
+        url = reverse("registrar_teste_regra", args=[primeira.id])
+        self.client.post(url, {"resultado": "nao", "observacao": ""})
+        self.assertFalse(primeira.resultados.exists())
+        self.client.post(url, {"resultado": "nao", "observacao": "Travou"})
+        resposta = self.client.post(url, {"resultado": "sim"}, follow=True)
+        self.assertContains(resposta, "1 de 2 funcionando")
+        self.assertContains(resposta, "Resultados anteriores (1)")
+        self.assertEqual(primeira.resultados.first().usuario, self.admin)
+
+    def test_recusa_word_invalido(self):
+        resposta = self.client.post(reverse("nova_versao_regras"), {
+            "titulo": "R", "base": 0,
+            "arquivo": SimpleUploadedFile("a.docx", b"nada"),
+        })
+        self.assertContains(resposta, "Word (.docx) válido")
+
+    def test_mostra_tela_e_passos(self):
+        resposta = self.publicar(
+            "Texto",
+            "[Novo] Um\nOnde testar: Nova | /solicitacoes/nova/\n1. Abra\n2. Salve"
+            "\n\n[Novo] Dois\nOnde testar: Fora | //site.com/\n\n"
+            "[Novo] Tres\nOnde testar: Script | javascript:alert(1)",
+        )
+        um, dois, tres = TesteRegra.objects.all()
+        self.assertEqual(um.onde, ("Nova", "/solicitacoes/nova/"))
+        self.assertEqual(um.passos, ["Abra", "Salve"])
+        self.assertEqual(um.detalhes, [])
+        self.assertIsNone(dois.onde)
+        self.assertIsNone(tres.onde)
+        self.assertContains(resposta, "<li>Salve</li>")
+        self.assertContains(resposta, 'href="/solicitacoes/nova/"')

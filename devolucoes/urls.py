@@ -2,7 +2,7 @@ from django.urls import path
 from django.conf import settings
 from django.conf.urls.static import static
 
-from . import views
+from . import views, views_regras
 
 
 urlpatterns = [
@@ -107,6 +107,30 @@ urlpatterns = [
         "devolucoes/<int:devolucao_id>/validar-xml/",
         views.validar_xml_devolucao,
         name="validar_xml_devolucao"
+    ),
+
+    path(
+        "regras/",
+        views_regras.regras,
+        name="regras"
+    ),
+
+    path(
+        "regras/nova/",
+        views_regras.nova_versao_regras,
+        name="nova_versao_regras"
+    ),
+
+    path(
+        "regras/<int:numero>/",
+        views_regras.regras,
+        name="regras_versao"
+    ),
+
+    path(
+        "regras/teste/<int:teste_id>/",
+        views_regras.registrar_teste_regra,
+        name="registrar_teste_regra"
     ),
 
 

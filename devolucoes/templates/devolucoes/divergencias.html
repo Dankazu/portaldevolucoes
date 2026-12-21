@@ -37,4 +37,59 @@ Divergências
 
 </div>
 
+{% if resultado %}
+
+<br>
+
+<div class="card">
+
+    <h2>Resultado</h2>
+
+    <p>
+        Corretos: {{ resultado.ok }} |
+        Divergentes: {{ resultado.divergente }} |
+        Ausentes no XML: {{ resultado.nao_encontrado }} |
+        Somente no XML: {{ resultado.apenas_xml }}
+    </p>
+
+    <br>
+
+    <div style="overflow-x:auto;">
+
+        <table class="tabela-resultado">
+
+            <thead>
+                <tr>
+                    <th>SKU</th>
+                    <th>Qtd. solicitada</th>
+                    <th>Qtd. XML</th>
+                    <th>Resultado</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for divergencia in divergencias %}
+
+                <tr>
+                    <td>{{ divergencia.sku }}</td>
+                    <td>{{ divergencia.quantidade_planilha }}</td>
+                    <td>{{ divergencia.quantidade_xml }}</td>
+                    <td class="{% if divergencia.status == 'OK' %}resultado-ok{% else %}resultado-erro{% endif %}">
+                        {{ divergencia.get_status_display }}
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endif %}
+
 {% endblock %}

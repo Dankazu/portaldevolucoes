@@ -1,6 +1,8 @@
 from django.db import models
 from django.contrib.auth.models import User
 
+import re
+
 
 class Loja(models.Model):
 
@@ -556,3 +558,179 @@ class FotoItemSolicitacao(models.Model):
         return (
             f"Foto Item {self.item_solicitacao.id}"
         )
+
+
+class VersaoRegra(models.Model):
+    """Texto completo das regras de negócio em cada versão."""
+
+    numero = models.PositiveIntegerField(
+        unique=True
+    )
+
+    titulo = models.CharField(
+        max_length=200
+    )
+
+    texto = models.TextField()
+
+    criado_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT
+    )
+
+    criado_em = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+
+        verbose_name = "Versão das Regras"
+
+        verbose_name_plural = "Versões das Regras"
+
+        ordering = ["-numero"]
+
+    def __str__(self):
+
+        return f"Versão {self.numero} - {self.titulo}"
+
+
+class TesteRegra(models.Model):
+    """
+    Uma alteração a ser testada. Formato da descrição:
+
+        [Novo] Título
+        Antes: ...
+        Agora: ...
+        Onde testar: Nome da tela | /endereco/
+        1. Primeiro passo
+        2. Segundo passo
+    """
+
+    TIPOS = ("Novo", "Alterado")
+
+    ROTULOS = ("Antes", "Agora", "Como testar")
+
+    versao = models.ForeignKey(
+        VersaoRegra,
+        on_delete=models.CASCADE,
+        related_name="testes"
+    )
+
+    descricao = models.TextField()
+
+    class Meta:
+
+        verbose_name = "Teste da Regra"
+
+        verbose_name_plural = "Testes das Regras"
+
+        ordering = ["id"]
+
+    def __str__(self):
+
+        return self.titulo
+
+    @property
+    def tipo(self):
+
+        for tipo in self.TIPOS:
+
+            if self.descricao.lower().startswith(f"[{tipo.lower()}]"):
+                return tipo
+
+        return ""
+
+    @property
+    def titulo(self):
+
+        linha = self.descricao.split("\n")[0]
+
+        if self.tipo:
+            linha = linha[len(self.tipo) + 2:]
+
+        return linha.strip()
+
+    PASSO = re.compile(r"\d+[.)]\s+")
+
+    ONDE = re.compile(r"onde testar:\s*(.+?)\s*\|\s*(/(?!/)\S*)$", re.I)
+
+    @property
+    def linhas(self):
+
+        return self.descricao.split("\n")[1:]
+
+    @property
+    def onde(self):
+        """(nome, endereço) da tela. Só aceita endereços do portal."""
+
+        for linha in self.linhas:
+
+            tela = self.ONDE.match(linha)
+
+            if tela:
+                return tela.groups()
+
+        return None
+
+    @property
+    def passos(self):
+
+        return [
+            self.PASSO.sub("", linha, count=1)
+            for linha in self.linhas
+            if self.PASSO.match(linha)
+        ]
+
+    @property
+    def detalhes(self):
+        """Pares (rótulo, texto); o rótulo pode ser vazio."""
+
+        pares = []
+
+        for linha in self.linhas:
+
+            if self.PASSO.match(linha) or self.ONDE.match(linha):
+                continue
+
+            rotulo, separador, texto = linha.partition(":")
+
+            if separador and rotulo.strip().capitalize() in self.ROTULOS:
+                pares.append((rotulo.strip().capitalize(), texto.strip()))
+            else:
+                pares.append(("", linha))
+
+        return pares
+
+
+class ResultadoTeste(models.Model):
+    """Cada marcação fica guardada: vale a mais recente."""
+
+    teste = models.ForeignKey(
+        TesteRegra,
+        on_delete=models.CASCADE,
+        related_name="resultados"
+    )
+
+    funcionou = models.BooleanField()
+
+    observacao = models.TextField(
+        blank=True
+    )
+
+    usuario = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT
+    )
+
+    criado_em = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+
+        verbose_name = "Resultado do Teste"
+
+        verbose_name_plural = "Resultados dos Testes"
+
+        ordering = ["-id"]

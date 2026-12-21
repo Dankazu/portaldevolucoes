@@ -252,6 +252,14 @@ textarea{
 
 .btn{
 
+    display:inline-block;
+
+    font-family:inherit;
+
+    line-height:1.5;
+
+    text-decoration:none;
+
     background:#000;
 
     color:#fff;
@@ -404,6 +412,202 @@ textarea{
     font-size:13px;
 }
 
+/* RESULTADO DA COMPARAÇÃO */
+
+.tabela-resultado{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+}
+
+.tabela-resultado th,
+.tabela-resultado td{
+    padding:8px 10px;
+    border-bottom:1px solid #eee;
+    text-align:left;
+}
+
+.resultado-ok{
+    color:#16803c;
+    font-weight:700;
+}
+
+.resultado-erro{
+    color:#c62828;
+    font-weight:700;
+}
+
+/* REGRAS DE NEGÓCIO */
+
+.regras{
+    max-width:960px;
+}
+
+.regras .card{
+    margin-bottom:16px;
+}
+
+.regras-topo{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:16px;
+}
+
+.regras-topo .btn{
+    flex-shrink:0;
+    text-decoration:none;
+}
+
+.regras-versoes{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-bottom:16px;
+}
+
+.regras-versoes a{
+    padding:7px 13px;
+    border:1px solid #000;
+    border-radius:6px;
+    background:#fff;
+    color:#111;
+    font-size:13px;
+    font-weight:600;
+    line-height:1.5;
+    text-decoration:none;
+}
+
+.regras-versoes a[aria-current]{
+    background:#000;
+    color:#fff;
+}
+
+.regras-testes{
+    margin-top:12px;
+    padding-left:22px;
+}
+
+.regras-testes > li{
+    padding:16px 0;
+    border-top:1px solid #eee;
+}
+
+.regras-testes h3{
+    font-size:15px;
+}
+
+.regras-roteiro{
+    margin-top:10px;
+    padding:14px;
+    border-radius:6px;
+    background:#f5f5f5;
+}
+
+.regras-roteiro h4{
+    font-size:14px;
+}
+
+.regras-roteiro ol{
+    margin:6px 0 12px;
+    padding-left:22px;
+    color:#333;
+    font-size:14px;
+    line-height:1.7;
+}
+
+.regras-tipo{
+    margin-left:6px;
+    padding:2px 10px;
+    border-radius:999px;
+    background:#fff0c2;
+    color:#5c4300;
+    font-size:12px;
+    font-weight:600;
+}
+
+.regras .card p{
+    color:#333;
+}
+
+.regras .card p.resultado-ok{
+    color:#16803c;
+}
+
+.regras .card p.resultado-erro{
+    color:#c62828;
+}
+
+.regras .regras-autor{
+    color:#666;
+    font-weight:400;
+}
+
+.regras details{
+    font-size:13px;
+}
+
+.regras-resultado{
+    display:flex;
+    gap:8px;
+    margin-top:10px;
+}
+
+.regras-resultado input[type="text"]{
+    flex:1;
+    min-width:0;
+    margin:0;
+}
+
+.btn-problema{
+    background:#c62828;
+}
+
+.regras-secao{
+    margin-top:20px;
+    padding-top:20px;
+    border-top:1px solid #ddd;
+}
+
+.regras-secao h3{
+    font-size:18px;
+}
+
+.regras-secao h4{
+    margin-top:16px;
+    font-size:15px;
+}
+
+.regras-secao p{
+    margin-top:6px;
+}
+
+.regras-secao .regra-destaque{
+    margin-top:12px;
+    font-weight:600;
+}
+
+.regras-secao .regra-item{
+    display:list-item;
+    margin-left:22px;
+}
+
+.regras-tabela{
+    margin-top:10px;
+    overflow-x:auto;
+}
+
+.regras ins{
+    background:#d3f5dd;
+    color:#0b5a24;
+    text-decoration:none;
+}
+
+.regras del{
+    background:#ffe0e0;
+    color:#9c1c1c;
+}
+
 /* LOGIN */
 
 .login-pagina{
@@ -434,7 +638,7 @@ textarea{
 .login-marca p{
     align-self:flex-start;
     padding:10px 20px;
-    border-radius:999px;
+    border-radius:6px;
     background:#000;
     font-size:15px;
     font-weight:600;
@@ -514,7 +718,6 @@ textarea{
     width:100%;
     height:48px;
     margin-top:4px;
-    border-radius:999px;
     font-size:16px;
 }
 
@@ -553,6 +756,19 @@ textarea{
 
     .login-form{
         max-width:440px;
+    }
+
+    .regras-resultado{
+        flex-wrap:wrap;
+    }
+
+    .regras-resultado input[type="text"]{
+        flex-basis:100%;
+    }
+
+    .regras-resultado .btn{
+        flex:1;
+        min-height:44px;
     }
 
     .sair-form span{

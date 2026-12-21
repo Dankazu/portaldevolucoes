@@ -100,3 +100,82 @@ class ItemSolicitacaoForm(forms.Form):
         max_length=20
     )
 
+
+class FotoItemForm(forms.Form):
+
+    foto = forms.ImageField(
+        error_messages={
+            "required": "Selecione uma foto.",
+            "invalid_image": "O arquivo enviado não é uma imagem válida.",
+            "invalid_extension": "Envie uma imagem JPG ou PNG.",
+        }
+    )
+
+
+class VersaoRegraForm(forms.Form):
+
+    titulo = forms.CharField(
+        label="Resumo da alteração",
+        max_length=200
+    )
+
+    testes = forms.CharField(
+        label="O que mudou e como testar",
+        required=False,
+        help_text=(
+            "Uma alteração por bloco, com uma linha em branco entre elas."
+        ),
+        widget=forms.Textarea(attrs={
+            "rows": 10,
+            "placeholder": (
+                "[Alterado] Nome da alteração\n"
+                "Antes: como funcionava\n"
+                "Agora: como funciona\n"
+                "Onde testar: Nome da tela | /solicitacoes/nova/\n"
+                "1. Primeiro passo\n"
+                "2. Resultado esperado: o que deve acontecer"
+            ),
+        })
+    )
+
+    arquivo = forms.FileField(
+        label="Word atualizado (opcional, substitui o texto abaixo)",
+        required=False,
+        widget=forms.FileInput(attrs={"accept": ".docx"})
+    )
+
+    texto = forms.CharField(
+        label="Texto das regras",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 24})
+    )
+
+    base = forms.IntegerField(
+        widget=forms.HiddenInput
+    )
+
+
+class ResultadoTesteForm(forms.Form):
+
+    resultado = forms.ChoiceField(
+        choices=[("sim", "Funcionou"), ("nao", "Não funcionou")]
+    )
+
+    observacao = forms.CharField(
+        required=False,
+        max_length=2000
+    )
+
+    def clean(self):
+
+        dados = super().clean()
+
+        if (
+            dados.get("resultado") == "nao"
+            and not dados.get("observacao")
+        ):
+            raise forms.ValidationError(
+                "Descreva o que não funcionou."
+            )
+
+        return dados

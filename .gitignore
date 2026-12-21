@@ -48,3 +48,7 @@ views_numerado.txt
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Regras de negócio: documento interno, fica só no banco
+/documentos/
+*.docx

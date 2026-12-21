@@ -213,6 +213,8 @@
 
 </div>
 
+{% if user.is_superuser and solicitacao.status == 'EM_ANALISE' %}
+
 <br>
 
 <div
@@ -230,29 +232,43 @@
         "
     >
 
-        <a
-            class="btn"
-            href="{% url 'aprovar_solicitacao' solicitacao.id %}"
-        >
+    <form
+        method="post"
+        action="{% url 'aprovar_solicitacao' solicitacao.id %}"
+    >
 
+        {% csrf_token %}
+
+        <button
+            type="submit"
+            class="btn"
+        >
             Aprovar
+        </button>
 
-        </a>
+    </form>
 
-        <a
+    <form
+        method="post"
+        action="{% url 'reprovar_solicitacao' solicitacao.id %}"
+    >
+
+        {% csrf_token %}
+
+        <button
+            type="submit"
             class="btn"
-            style="
-                background:#c62828;
-            "
-            href="{% url 'reprovar_solicitacao' solicitacao.id %}"
+            style="background:#c62828;"
         >
-
             Reprovar
+        </button>
 
-        </a>
+    </form>
 
     </div>
 
 </div>
+
+{% endif %}
 
 {% endblock %}

@@ -234,6 +234,29 @@ def gerar_divergencias(devolucao):
         resultados
     )
 
+    # Refletir o resultado nos itens da devolução.
+    skus_ok = {
+        resultado.sku
+        for resultado in resultados
+        if resultado.status == "OK"
+    }
+
+    itens = list(itens_devolucao)
+
+    for item in itens:
+
+        correto = normalizar_sku(item.sku) in skus_ok
+
+        item.status_validacao = (
+            "APROVADO" if correto else "DIVERGENTE"
+        )
+        item.divergencia = not correto
+
+    ItemDevolucao.objects.bulk_update(
+        itens,
+        ["status_validacao", "divergencia"]
+    )
+
     # -----------------------------------
     # 7. RETORNAR RESUMO
     # -----------------------------------

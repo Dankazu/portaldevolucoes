@@ -1,0 +1,250 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Regras de Negócio
+{% endblock %}
+
+{% block content %}
+
+<div class="regras">
+
+    <div class="regras-topo">
+
+        <div class="page-title">
+
+            <h1>Regras de Negócio</h1>
+
+            {% if versao %}
+
+            <p>
+                Versão {{ versao.numero }}: {{ versao.titulo }}<br>
+                Publicada por {{ versao.criado_por.get_username }}
+                em {{ versao.criado_em|date:"d/m/Y H:i" }}
+            </p>
+
+            {% else %}
+
+            <p>Nenhuma versão publicada. Envie o Word para começar.</p>
+
+            {% endif %}
+
+        </div>
+
+        <a class="btn" href="{% url 'nova_versao_regras' %}">Nova versão</a>
+
+    </div>
+
+    {% if versoes|length > 1 %}
+
+    <nav class="regras-versoes" aria-label="Versões">
+
+        {% for v in versoes %}
+
+        <a
+            href="{% url 'regras_versao' v.numero %}"
+            title="{{ v.titulo }}"
+            {% if v.numero == versao.numero %}aria-current="page"{% endif %}
+        >Versão {{ v.numero }}</a>
+
+        {% endfor %}
+
+    </nav>
+
+    {% endif %}
+
+    {% if testes %}
+
+    <section class="card">
+
+        <h2>O que mudou e como testar</h2>
+
+        <p>
+            {{ aprovados }} de {{ testes|length }} funcionando |
+            {{ com_problema }} com problema |
+            {{ pendentes }} sem testar
+        </p>
+
+        <ol class="regras-testes">
+
+            {% for teste in testes %}
+
+            <li id="teste-{{ teste.id }}">
+
+                <h3>
+                    {{ teste.titulo }}
+                    {% if teste.tipo %}<span class="regras-tipo">{{ teste.tipo }}</span>{% endif %}
+                </h3>
+
+                {% for rotulo, texto in teste.detalhes %}
+                <p>{% if rotulo %}<strong>{{ rotulo }}:</strong> {% endif %}{{ texto }}</p>
+                {% endfor %}
+
+                {% if teste.passos or teste.onde %}
+
+                <div class="regras-roteiro">
+
+                    {% if teste.passos %}
+
+                    <h4>Passo a passo</h4>
+
+                    <ol>
+                        {% for passo in teste.passos %}
+                        <li>{{ passo }}</li>
+                        {% endfor %}
+                    </ol>
+
+                    {% endif %}
+
+                    {% if teste.onde %}
+
+                    <a
+                        class="btn"
+                        href="{{ teste.onde.1 }}"
+                        target="_blank"
+                        rel="noopener"
+                    >Testar em: {{ teste.onde.0 }}</a>
+
+                    {% endif %}
+
+                </div>
+
+                {% endif %}
+
+                {% if teste.atual %}
+
+                <p class="{% if teste.atual.funcionou %}resultado-ok{% else %}resultado-erro{% endif %}">
+                    {% if teste.atual.funcionou %}Funcionou{% else %}Não funcionou{% endif %}
+                    <span class="regras-autor">
+                        {{ teste.atual.usuario.get_username }},
+                        {{ teste.atual.criado_em|date:"d/m/Y H:i" }}
+                    </span>
+                </p>
+
+                {% if teste.atual.observacao %}
+                <p>{{ teste.atual.observacao }}</p>
+                {% endif %}
+
+                {% endif %}
+
+                {% if teste.anteriores %}
+
+                <details>
+
+                    <summary>Resultados anteriores ({{ teste.anteriores|length }})</summary>
+
+                    {% for r in teste.anteriores %}
+                    <p>
+                        {% if r.funcionou %}Funcionou{% else %}Não funcionou{% endif %},
+                        {{ r.usuario.get_username }},
+                        {{ r.criado_em|date:"d/m/Y H:i" }}{% if r.observacao %}: {{ r.observacao }}{% endif %}
+                    </p>
+                    {% endfor %}
+
+                </details>
+
+                {% endif %}
+
+                <form
+                    method="post"
+                    action="{% url 'registrar_teste_regra' teste.id %}"
+                    class="regras-resultado"
+                >
+
+                    {% csrf_token %}
+
+                    <input
+                        type="text"
+                        name="observacao"
+                        maxlength="2000"
+                        aria-label="Observação sobre {{ teste.titulo }}"
+                        placeholder="Observação (obrigatória se não funcionou)"
+                    >
+
+                    <button class="btn" name="resultado" value="sim">Funcionou</button>
+
+                    <button class="btn btn-problema" name="resultado" value="nao">Não funcionou</button>
+
+                </form>
+
+            </li>
+
+            {% endfor %}
+
+        </ol>
+
+    </section>
+
+    {% endif %}
+
+    {% if versao %}
+
+    <section class="card">
+
+        <div class="regras-topo">
+
+            <h2>{% if not anterior %}Texto das regras{% elif completo %}Documento completo{% else %}Onde o texto mudou{% endif %}</h2>
+
+            {% if anterior %}
+
+            <a href="{% url 'regras_versao' versao.numero %}{% if not completo %}?completo{% endif %}">
+                {% if completo %}Ver só as seções alteradas{% else %}Ver documento completo{% endif %}
+            </a>
+
+            {% endif %}
+
+        </div>
+
+        {% if anterior %}
+
+        <p>
+            Comparação com a versão {{ anterior.numero }}:
+            <ins>texto novo</ins> <del>texto retirado</del>
+        </p>
+
+        {% endif %}
+
+        {% for secao in secoes %}
+
+        <article class="regras-secao">
+
+            {% for bloco in secao.blocos %}
+
+            {% if bloco.tabela %}
+
+            <div class="regras-tabela">
+                <table class="tabela-resultado">
+                    {% for linha in bloco.linhas %}
+                    <tr class="linha-{{ linha.estado }}">
+                        {% for partes in linha.celulas %}
+                        {% if forloop.parentloop.first %}<th>{% include "devolucoes/_regra_partes.html" %}</th>{% else %}<td>{% include "devolucoes/_regra_partes.html" %}</td>{% endif %}
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+
+            {% else %}
+
+            {% for linha in bloco.linhas %}
+            {% with partes=linha.partes %}
+            {% if linha.estilo == "secao" %}<h3 class="linha-{{ linha.estado }}">{% include "devolucoes/_regra_partes.html" %}</h3>
+            {% elif linha.estilo == "subsecao" %}<h4 class="linha-{{ linha.estado }}">{% include "devolucoes/_regra_partes.html" %}</h4>
+            {% else %}<p class="regra-{{ linha.estilo }} linha-{{ linha.estado }}">{% include "devolucoes/_regra_partes.html" %}</p>{% endif %}
+            {% endwith %}
+            {% endfor %}
+
+            {% endif %}
+
+            {% endfor %}
+
+        </article>
+
+        {% endfor %}
+
+    </section>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

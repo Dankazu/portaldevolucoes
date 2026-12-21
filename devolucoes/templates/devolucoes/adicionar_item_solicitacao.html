@@ -236,16 +236,29 @@
                             📷 Foto
                         </a>
 
-                        <a
-                            href="{% url 'remover_item_solicitacao' item.id %}"
-                            style="
-                                color:#d60000;
-                                text-decoration:none;
-                                font-weight:bold;
-                            "
+                        <form
+                            method="post"
+                            action="{% url 'remover_item_solicitacao' item.id %}"
+                            style="display:inline;"
                         >
-                            Remover
-                        </a>
+
+                            {% csrf_token %}
+
+                            <button
+                                type="submit"
+                                style="
+                                    background:none;
+                                    border:none;
+                                    color:#d60000;
+                                    font:inherit;
+                                    font-weight:bold;
+                                    cursor:pointer;
+                                "
+                            >
+                                Remover
+                            </button>
+
+                        </form>
 
                     </td>
 

@@ -1,9 +1,10 @@
-from django.shortcuts import render, redirect
-from django.contrib import messages
 from datetime import date
+from functools import wraps
 
-import pandas as pd
-import xml.etree.ElementTree as ET
+from django.contrib import messages
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from .forms import (
     DevolucaoForm,
@@ -12,7 +13,8 @@ from .forms import (
     ImportarProdutosForm,
     SolicitacaoDevolucaoForm,
     ImportarXMLDevolucaoForm,
-    ItemSolicitacaoForm
+    ItemSolicitacaoForm,
+    FotoItemForm
 )
 
 from .models import (
@@ -34,6 +36,61 @@ from .services.importar_produtos import (
 from .services.comparador import (
     gerar_divergencias
 )
+
+from .services.importar_xml import (
+    XMLInvalido,
+    importar_xmls
+)
+
+
+def somente_administrador(view):
+    """Regra provisória, até existirem os perfis de acesso."""
+
+    @wraps(view)
+    def verificar(request, *args, **kwargs):
+
+        if not request.user.is_superuser:
+
+            messages.error(
+                request,
+                "Somente administradores têm acesso a esta função."
+            )
+
+            return redirect("home")
+
+        return view(request, *args, **kwargs)
+
+    return verificar
+
+
+def solicitacao_editavel(request, solicitacao):
+
+    if solicitacao.status == "ABERTA":
+        return True
+
+    messages.error(
+        request,
+        f"{solicitacao.codigo} não pode mais ser alterada."
+    )
+
+    return False
+
+
+def mensagem_xml(request, resultado):
+
+    messages.success(
+        request,
+        f"XML processado. Notas: {resultado['notas']} | "
+        f"Itens: {resultado['itens']}"
+    )
+
+    if resultado["repetidas"]:
+
+        messages.warning(
+            request,
+            f"Notas repetidas ignoradas: {resultado['repetidas']}"
+        )
+
 
 def gerar_codigo(tipo):
 
@@ -107,128 +164,34 @@ def nova_devolucao(request):
 
 def importar_xml(request):
 
-    if request.method == "POST":
+    form = ImportarXMLForm(
+        request.POST or None,
+        request.FILES or None
+    )
 
-        form = ImportarXMLForm(
-            request.POST,
-            request.FILES
-        )
+    if request.method == "POST" and form.is_valid():
 
-        if form.is_valid():
+        devolucao = form.cleaned_data["devolucao"]
 
-            devolucao = form.cleaned_data[
-                "devolucao"
-            ]
+        try:
 
-            arquivos_xml = request.FILES.getlist(
-                "arquivos_xml"
+            resultado = importar_xmls(
+                devolucao,
+                request.FILES.getlist("arquivos_xml")
             )
 
-            try:
+        except XMLInvalido as erro:
 
-                ItemXMLOrigem.objects.filter(
-                    devolucao=devolucao
-                ).delete()
+            messages.error(request, str(erro))
 
-                namespace = {
-                    "nfe": "http://www.portalfiscal.inf.br/nfe"
-                }
+        else:
 
-                total_xmls = 0
-                total_itens = 0
+            mensagem_xml(request, resultado)
 
-                for arquivo in arquivos_xml:
-
-                    nome_arquivo = arquivo.name
-
-                    tree = ET.parse(
-                        arquivo
-                    )
-
-                    root = tree.getroot()
-
-                    numero_nf = None
-
-                    nf = root.find(
-                        ".//nfe:nNF",
-                        namespace
-                    )
-
-                    if nf is not None:
-
-                        numero_nf = nf.text
-
-                    itens_xml = root.findall(
-                        ".//nfe:det",
-                        namespace
-                    )
-
-                    total_xmls += 1
-
-                    for item in itens_xml:
-
-                        sku = item.find(
-                            ".//nfe:cProd",
-                            namespace
-                        )
-
-                        ean = item.find(
-                            ".//nfe:cEAN",
-                            namespace
-                        )
-
-                        cfop = item.find(
-                            ".//nfe:CFOP",
-                            namespace
-                        )
-
-                        quantidade = item.find(
-                            ".//nfe:qCom",
-                            namespace
-                        )
-
-                        ItemXMLOrigem.objects.create(
-
-                            devolucao=devolucao,
-
-                            numero_nf=numero_nf,
-
-                            sku=sku.text if sku is not None else "",
-
-                            ean=ean.text if ean is not None else "",
-
-                            cfop=cfop.text if cfop is not None else "",
-
-                            quantidade=int(
-                                float(
-                                    quantidade.text
-                                )
-                            ) if quantidade is not None else 0,
-
-                            arquivo_xml=nome_arquivo
-                        )
-
-                        total_itens += 1
-
-                messages.success(
-                    request,
-                    f"""
-                    XMLs processados com sucesso.
-                    XMLs lidos: {total_xmls}
-                    Itens encontrados: {total_itens}
-                    """
-                )
-
-            except Exception as erro:
-
-                messages.error(
-                    request,
-                    f"Erro ao processar XML: {erro}"
-                )
-
-    else:
-
-        form = ImportarXMLForm()
+            return redirect(
+                "visualizar_devolucao",
+                devolucao_id=devolucao.id
+            )
 
     return render(
         request,
@@ -257,9 +220,20 @@ def analisar_divergencias(request):
                 "devolucao"
             ]
 
-            resultado = gerar_divergencias(
-                devolucao
-            )
+            if ItemXMLOrigem.objects.filter(
+                devolucao=devolucao
+            ).exists():
+
+                resultado = gerar_divergencias(
+                    devolucao
+                )
+
+            else:
+
+                messages.error(
+                    request,
+                    "Importe o XML desta devolução antes de analisar."
+                )
 
             divergencias = (
                 Divergencia.objects
@@ -409,68 +383,89 @@ def adicionar_item_solicitacao(
     solicitacao_id
 ):
 
-    solicitacao = (
-        SolicitacaoDevolucao.objects.get(
-            id=solicitacao_id
-        )
+    solicitacao = get_object_or_404(
+        SolicitacaoDevolucao,
+        id=solicitacao_id
     )
 
-    if request.method == "POST":
+    if not solicitacao_editavel(request, solicitacao):
 
-        form = ItemSolicitacaoForm(
-            request.POST
+        return redirect(
+            "visualizar_solicitacao",
+            solicitacao_id=solicitacao.id
         )
 
-        if form.is_valid():
+    form = ItemSolicitacaoForm(
+        request.POST or None
+    )
 
-            ean = form.cleaned_data["ean"]
+    if request.method == "POST" and form.is_valid():
 
-            try:
+        ean = form.cleaned_data["ean"]
 
-                produto = Produto.objects.get(
-                    ean=ean
+        produtos = list(
+            Produto.objects.filter(ean=ean)[:5]
+        )
+
+        if not produtos:
+
+            messages.error(
+                request,
+                "EAN não encontrado."
+            )
+
+        elif len(produtos) > 1:
+
+            skus = ", ".join(
+                produto.sku for produto in produtos
+            )
+
+            messages.error(
+                request,
+                f"EAN cadastrado em mais de um SKU ({skus}). "
+                f"Peça a correção do cadastro."
+            )
+
+        else:
+
+            produto = produtos[0]
+
+            with transaction.atomic():
+
+                # A trava evita perder leituras simultâneas.
+                solicitacao = (
+                    SolicitacaoDevolucao.objects
+                    .select_for_update()
+                    .get(id=solicitacao.id)
                 )
 
-                item, criado = (
-                    ItemSolicitacao.objects.get_or_create(
-                        solicitacao=solicitacao,
-                        produto=produto,
-                        defaults={
-                            "quantidade": 1
-                        }
+                if solicitacao_editavel(request, solicitacao):
+
+                    item, criado = (
+                        ItemSolicitacao.objects.get_or_create(
+                            solicitacao=solicitacao,
+                            produto=produto,
+                            defaults={
+                                "quantidade": 1
+                            }
+                        )
                     )
-                )
 
-                if not criado:
+                    if not criado:
 
-                    item.quantidade += 1
+                        item.quantidade += 1
 
-                    item.save()
+                        item.save()
 
-                messages.success(
-                    request,
-                    (
-                        f"Produto "
-                        f"{produto.sku} "
-                        f"adicionado."
+                    messages.success(
+                        request,
+                        f"Produto {produto.sku} adicionado."
                     )
-                )
 
-                return redirect(
-                    "adicionar_item_solicitacao",
-                    solicitacao_id=solicitacao.id
-                )
-
-            except Produto.DoesNotExist:
-
-                messages.error(
-                    request,
-                    "EAN não encontrado."
-                )
-
-    else:
-
-        form = ItemSolicitacaoForm()
+            return redirect(
+                "adicionar_item_solicitacao",
+                solicitacao_id=solicitacao.id
+            )
 
     itens = (
         ItemSolicitacao.objects
@@ -506,18 +501,30 @@ def adicionar_item_solicitacao(
 
     )
 
+@require_POST
+@transaction.atomic
 def remover_item_solicitacao(
     request,
     item_id
 ):
 
-    item = ItemSolicitacao.objects.get(
+    item = get_object_or_404(
+        ItemSolicitacao,
         id=item_id
     )
 
-    solicitacao_id = (
-        item.solicitacao.id
+    solicitacao = (
+        SolicitacaoDevolucao.objects
+        .select_for_update()
+        .get(id=item.solicitacao_id)
     )
+
+    if not solicitacao_editavel(request, solicitacao):
+
+        return redirect(
+            "visualizar_solicitacao",
+            solicitacao_id=solicitacao.id
+        )
 
     item.delete()
 
@@ -528,82 +535,63 @@ def remover_item_solicitacao(
 
     return redirect(
         "adicionar_item_solicitacao",
-        solicitacao_id=solicitacao_id
+        solicitacao_id=solicitacao.id
     )
 
 
+@require_POST
+@transaction.atomic
 def finalizar_solicitacao(
     request,
     solicitacao_id
 ):
 
-    solicitacao = (
-        SolicitacaoDevolucao.objects.get(
-            id=solicitacao_id
-        )
+    solicitacao = get_object_or_404(
+        SolicitacaoDevolucao.objects.select_for_update(),
+        id=solicitacao_id
     )
 
-    itens = (
-        ItemSolicitacao.objects.filter(
-            solicitacao=solicitacao
+    if not solicitacao_editavel(request, solicitacao):
+
+        return redirect(
+            "visualizar_solicitacao",
+            solicitacao_id=solicitacao.id
         )
+
+    itens = ItemSolicitacao.objects.filter(
+        solicitacao=solicitacao
     )
+
+    erro = None
 
     if not itens.exists():
 
-        messages.error(
-            request,
-            "Adicione ao menos um item."
+        erro = "Adicione ao menos um item."
+
+    elif solicitacao.motivo in ("LOGISTICA", "LOTE"):
+
+        sem_foto = (
+            itens
+            .filter(fotos__isnull=True)
+            .select_related("produto")
+            .first()
         )
+
+        if sem_foto:
+
+            erro = (
+                f"O produto {sem_foto.produto.sku} "
+                f"não possui foto."
+            )
+
+    if erro:
+
+        messages.error(request, erro)
 
         return redirect(
             "adicionar_item_solicitacao",
             solicitacao_id=solicitacao.id
         )
-
-    if solicitacao.motivo in (
-        "LOGISTICA",
-        "LOTE"
-    ):
-
-        for item in itens:
-
-            if not item.fotos.exists():
-
-                messages.error(
-                    request,
-                    (
-                        f"O produto "
-                        f"{item.produto.sku} "
-                        f"não possui foto."
-                    )
-                )
-
-                return redirect(
-                    "adicionar_item_solicitacao",
-                    solicitacao_id=solicitacao.id
-                )
-
-    solicitacao.status = "EM_ANALISE"
-
-    solicitacao.save()
-
-    messages.success(
-        request,
-        (
-            f"Solicitação "
-            f"{solicitacao.codigo} "
-            f"enviada para análise."
-        )
-    )
-
-    return redirect("/")
-
-    solicitacao = (
-        SolicitacaoDevolucao.objects.get(
-            id=solicitacao_id
-        )
-    )
 
     solicitacao.status = "EM_ANALISE"
 
@@ -614,7 +602,8 @@ def finalizar_solicitacao(
         f"Solicitação {solicitacao.codigo} enviada para análise."
     )
 
-    return redirect("/")
+    return redirect("home")
+
 
 def solicitacoes_em_analise(request):
 
@@ -635,89 +624,113 @@ def solicitacoes_em_analise(request):
     )
 
 
+TIPO_POR_MOTIVO = {
+    "LOGISTICA": "DEVLOG",
+    "ENXOVAL": "DEVENX",
+    "LOTE": "DEVLOT",
+}
+
+
+def solicitacao_para_decisao(request, solicitacao_id):
+    """
+    Trava a solicitação e devolve None se ela já foi decidida.
+    Deve ser chamada dentro de uma transação.
+    """
+
+    solicitacao = get_object_or_404(
+        SolicitacaoDevolucao.objects.select_for_update(),
+        id=solicitacao_id
+    )
+
+    if solicitacao.status == "EM_ANALISE":
+        return solicitacao
+
+    messages.error(
+        request,
+        f"{solicitacao.codigo} não está em análise "
+        f"({solicitacao.get_status_display()})."
+    )
+
+    return None
+
+
+@require_POST
+@somente_administrador
 def aprovar_solicitacao(
     request,
     solicitacao_id
 ):
 
-    solicitacao = (
-        SolicitacaoDevolucao.objects.get(
-            id=solicitacao_id
+    try:
+
+        # Tudo ou nada: sem devolução gravada pela metade.
+        with transaction.atomic():
+
+            solicitacao = solicitacao_para_decisao(
+                request,
+                solicitacao_id
+            )
+
+            if solicitacao is None:
+                return redirect("solicitacoes_em_analise")
+
+            itens = list(
+                ItemSolicitacao.objects
+                .filter(solicitacao=solicitacao)
+                .select_related("produto")
+            )
+
+            if not itens:
+
+                messages.error(
+                    request,
+                    f"{solicitacao.codigo} não possui itens."
+                )
+
+                return redirect("solicitacoes_em_analise")
+
+            tipo = TIPO_POR_MOTIVO[solicitacao.motivo]
+
+            devolucao = Devolucao.objects.create(
+                codigo_processo=gerar_codigo(tipo),
+                tipo=tipo,
+                loja=solicitacao.loja,
+                data_solicitacao=date.today(),
+                motivo=solicitacao.observacao,
+                criado_por=solicitacao.criado_por,
+                solicitacao_origem=solicitacao,
+                status="REGISTRADA"
+            )
+
+            ItemDevolucao.objects.bulk_create([
+                ItemDevolucao(
+                    devolucao=devolucao,
+                    produto=item.produto,
+                    sku=item.produto.sku,
+                    ean=item.produto.ean,
+                    quantidade_solicitada=item.quantidade
+                )
+                for item in itens
+            ])
+
+            solicitacao.status = "APROVADA"
+
+            solicitacao.save()
+
+    except IntegrityError:
+
+        # Duas aprovações ao mesmo tempo geraram o mesmo código.
+        messages.error(
+            request,
+            "Outra aprovação ocorreu ao mesmo tempo. Tente novamente."
         )
-    )
 
-    if solicitacao.motivo == "LOGISTICA":
-
-        tipo_devolucao = "DEVLOG"
-
-    elif solicitacao.motivo == "ENXOVAL":
-
-        tipo_devolucao = "DEVENX"
-
-    else:
-
-        tipo_devolucao = "DEVLOT"
-
-    devolucao = Devolucao.objects.create(
-
-        codigo_processo=gerar_codigo(
-            tipo_devolucao
-        ),
-
-        tipo=tipo_devolucao,
-
-        loja=solicitacao.loja,
-
-        data_solicitacao=date.today(),
-
-        motivo=solicitacao.observacao,
-
-        criado_por=solicitacao.criado_por,
-
-        solicitacao_origem=solicitacao,
-
-        status="REGISTRADA"
-
-    )
-
-    itens_solicitacao = (
-        ItemSolicitacao.objects.filter(
-            solicitacao=solicitacao
-        )
-    )
-
-    for item in itens_solicitacao:
-
-        ItemDevolucao.objects.create(
-
-            devolucao=devolucao,
-
-            produto=item.produto,
-
-            sku=item.produto.sku,
-
-            ean=item.produto.ean,
-
-            quantidade_solicitada=item.quantidade
-
-        )
-
-    solicitacao.status = (
-        "APROVADA"
-    )
-
-    solicitacao.save()
+        return redirect("solicitacoes_em_analise")
 
     messages.success(
-
         request,
-
-        (
-            f"{solicitacao.codigo} aprovada. "
-            f"Gerada devolução "
-            f"{devolucao.codigo_processo}"
-        )
-
+        f"{solicitacao.codigo} aprovada. "
+        f"Gerada devolução {devolucao.codigo_processo}"
     )
 
     return redirect(
@@ -726,29 +739,38 @@ def aprovar_solicitacao(
     )
 
 
+@require_POST
+@somente_administrador
+@transaction.atomic
 def reprovar_solicitacao(request, solicitacao_id):
 
-    solicitacao = SolicitacaoDevolucao.objects.get(
-        id=solicitacao_id
+    solicitacao = solicitacao_para_decisao(
+        request,
+        solicitacao_id
     )
 
-    solicitacao.status = "REPROVADA"
-    solicitacao.save()
+    if solicitacao is not None:
 
-    return redirect(
-        "visualizar_devolucao",
-        devolucao_id=devolucao.id
-    )
+        solicitacao.status = "REPROVADA"
+
+        solicitacao.save()
+
+        messages.success(
+            request,
+            f"{solicitacao.codigo} reprovada."
+        )
+
+    return redirect("solicitacoes_em_analise")
+
 
 def visualizar_solicitacao(
     request,
     solicitacao_id
 ):
 
-    solicitacao = (
-        SolicitacaoDevolucao.objects.get(
-            id=solicitacao_id
-        )
+    solicitacao = get_object_or_404(
+        SolicitacaoDevolucao,
+        id=solicitacao_id
     )
 
     itens = (
@@ -776,119 +798,65 @@ def upload_foto_item(
     item_id
 ):
 
-    item = ItemSolicitacao.objects.get(
+    item = get_object_or_404(
+        ItemSolicitacao.objects.select_related(
+            "solicitacao",
+            "produto"
+        ),
         id=item_id
     )
 
-    if request.method == "POST":
+    if not solicitacao_editavel(request, item.solicitacao):
 
-        foto = request.FILES.get(
-            "foto"
+        return redirect(
+            "visualizar_solicitacao",
+            solicitacao_id=item.solicitacao_id
         )
-
-        if foto:
-
-            FotoItemSolicitacao.objects.create(
-
-                item_solicitacao=item,
-
-                foto=foto
-
-            )
-
-            messages.success(
-
-                request,
-
-                "Foto enviada com sucesso."
-
-            )
-
-        else:
-
-            messages.error(
-
-                request,
-
-                "Selecione uma foto."
-
-            )
-
-    return redirect(
-
-        "adicionar_item_solicitacao",
-
-        solicitacao_id=item.solicitacao.id
-
-    )
-
-def upload_foto_item(
-    request,
-    item_id
-):
-
-    item = ItemSolicitacao.objects.get(
-        id=item_id
-    )
 
     if request.method == "POST":
 
-        foto = request.FILES.get(
-            "foto"
+        form = FotoItemForm(
+            request.POST,
+            request.FILES
         )
 
-        if foto:
+        if form.is_valid():
 
             FotoItemSolicitacao.objects.create(
-
                 item_solicitacao=item,
-
-                foto=foto
-
+                foto=form.cleaned_data["foto"]
             )
 
             messages.success(
-
                 request,
-
                 "Foto enviada com sucesso."
-
             )
 
             return redirect(
-
                 "adicionar_item_solicitacao",
-
-                solicitacao_id=item.solicitacao.id
-
+                solicitacao_id=item.solicitacao_id
             )
 
-        messages.error(
+        for erro in form.errors.get("foto", []):
 
-            request,
-
-            "Selecione uma foto."
-
-        )
+            messages.error(request, erro)
 
     return render(
-
         request,
-
         "devolucoes/upload_foto_item.html",
-
         {
             "item": item
         }
-
     )
+
 
 def visualizar_devolucao(
     request,
     devolucao_id
 ):
 
-    devolucao = Devolucao.objects.get(
+    devolucao = get_object_or_404(
+        Devolucao,
         id=devolucao_id
     )
 
@@ -923,143 +891,37 @@ def importar_xml_devolucao(
     devolucao_id
 ):
 
-    devolucao = Devolucao.objects.get(
+    devolucao = get_object_or_404(
+        Devolucao,
         id=devolucao_id
     )
 
-    if request.method == "POST":
+    form = ImportarXMLDevolucaoForm(
+        request.POST or None,
+        request.FILES or None
+    )
 
-        form = ImportarXMLDevolucaoForm(
-            request.POST,
-            request.FILES
-        )
+    if request.method == "POST" and form.is_valid():
 
-        if form.is_valid():
+        try:
 
-            arquivos_xml = request.FILES.getlist(
-                "arquivos_xml"
+            resultado = importar_xmls(
+                devolucao,
+                request.FILES.getlist("arquivos_xml")
             )
 
-            try:
+        except XMLInvalido as erro:
 
-                ItemXMLOrigem.objects.filter(
-                    devolucao=devolucao
-                ).delete()
+            messages.error(request, str(erro))
 
-                namespace = {
-                    "nfe": "http://www.portalfiscal.inf.br/nfe"
-                }
+        else:
 
-                total_xmls = 0
-                total_itens = 0
+            mensagem_xml(request, resultado)
 
-                for arquivo in arquivos_xml:
-
-                    nome_arquivo = arquivo.name
-
-                    tree = ET.parse(
-                        arquivo
-                    )
-
-                    root = tree.getroot()
-
-                    numero_nf = None
-
-                    nf = root.find(
-                        ".//nfe:nNF",
-                        namespace
-                    )
-
-                    if nf is not None:
-
-                        numero_nf = nf.text
-
-                    itens_xml = root.findall(
-                        ".//nfe:det",
-                        namespace
-                    )
-
-                    total_xmls += 1
-
-                    for item in itens_xml:
-
-                        sku = item.find(
-                            ".//nfe:cProd",
-                            namespace
-                        )
-
-                        ean = item.find(
-                            ".//nfe:cEAN",
-                            namespace
-                        )
-
-                        cfop = item.find(
-                            ".//nfe:CFOP",
-                            namespace
-                        )
-
-                        quantidade = item.find(
-                            ".//nfe:qCom",
-                            namespace
-                        )
-
-                        sku_xml = (
-                            sku.text.strip().lstrip("0")
-                            if sku is not None
-                            else ""
-                        )
-
-                        ItemXMLOrigem.objects.create(
-
-                            devolucao=devolucao,
-
-                            numero_nf=numero_nf,
-
-                            sku=sku_xml,
-
-                            ean=ean.text if ean is not None else "",
-
-                            cfop=cfop.text if cfop is not None else "",
-
-                            quantidade=int(
-                                float(
-                                    quantidade.text
-                                )
-                            ) if quantidade is not None else 0,
-
-                            arquivo_xml=nome_arquivo
-                        )
-                           
-                        total_itens += 1
-
-                devolucao.status = "VALIDACAO_XML"
-
-                devolucao.save()
-
-                messages.success(
-                    request,
-                    f"""
-                    XML processado com sucesso.
-                    XMLs lidos: {total_xmls}
-                    Itens encontrados: {total_itens}
-                    """
-                )
-
-                return redirect(
-                    "visualizar_devolucao",
-                    devolucao_id=devolucao.id
-                )
-
-            except Exception as erro:
-
-                messages.error(
-                    request,
-                    f"Erro ao processar XML: {erro}"
-                )
-
-    else:
-
-        form = ImportarXMLDevolucaoForm()
+            return redirect(
+                "visualizar_devolucao",
+                devolucao_id=devolucao.id
+            )
 
     return render(
         request,
@@ -1069,9 +931,6 @@ def importar_xml_devolucao(
             "form": form
         }
     )
-
-from django.views.decorators.http import require_POST
-from django.shortcuts import get_object_or_404
 
 
 @require_POST

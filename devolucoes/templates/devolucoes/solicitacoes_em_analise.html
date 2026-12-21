@@ -66,22 +66,42 @@ Solicitações em Análise
         Visualizar
     </a>
 
-    <a
-        class="btn"
-        href="{% url 'aprovar_solicitacao' solicitacao.id %}"
-    >
-        Aprovar
-    </a>
+    {% if user.is_superuser %}
 
-    <a
-        class="btn"
-        href="{% url 'reprovar_solicitacao' solicitacao.id %}"
-        style="
-            background:#c62828;
-        "
+    <form
+        method="post"
+        action="{% url 'aprovar_solicitacao' solicitacao.id %}"
     >
-        Reprovar
-    </a>
+
+        {% csrf_token %}
+
+        <button
+            type="submit"
+            class="btn"
+        >
+            Aprovar
+        </button>
+
+    </form>
+
+    <form
+        method="post"
+        action="{% url 'reprovar_solicitacao' solicitacao.id %}"
+    >
+
+        {% csrf_token %}
+
+        <button
+            type="submit"
+            class="btn"
+            style="background:#c62828;"
+        >
+            Reprovar
+        </button>
+
+    </form>
+
+    {% endif %}
 
 </div>
 

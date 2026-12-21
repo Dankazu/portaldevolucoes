@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Nova versão das regras
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+
+    <div class="page-title">
+
+        <h1>Nova versão das regras</h1>
+
+        <p>
+            Envie o Word atualizado ou edite o texto. O portal mostra
+            sozinho o que mudou em relação à versão atual.
+        </p>
+
+    </div>
+
+    <form
+        method="post"
+        enctype="multipart/form-data"
+    >
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <p>
+            No texto das regras: <code>##</code> seção,
+            <code>###</code> subseção, <code>**destaque**</code>,
+            <code>-</code> item de lista e <code>| a | b |</code>
+            linha de tabela.
+        </p>
+
+        <br>
+
+        <button class="btn" type="submit">Publicar versão</button>
+
+        <a href="{% url 'regras' %}">Cancelar</a>
+
+    </form>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,1 @@
+{% for estado, trecho in partes %}{% if estado == "novo" %}<ins>{{ trecho }}</ins>{% elif estado == "removido" %}<del>{{ trecho }}</del>{% else %}{{ trecho }}{% endif %}{% endfor %}

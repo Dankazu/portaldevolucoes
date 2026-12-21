@@ -151,6 +151,17 @@
             ⚙️ Administração
         </a>
 
+        {% if user.is_superuser %}
+
+        <a
+            href="{% url 'regras' %}"
+            class="menu-item"
+        >
+            📘 Regras de Negócio
+        </a>
+
+        {% endif %}
+
     </aside>
 
     <main class="main-content">
