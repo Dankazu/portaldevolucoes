@@ -1,0 +1,332 @@
+{% extends 'base.html' %}
+
+{% block title %}
+{{ solicitacao.codigo }}
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+
+    <div class="page-title">
+
+        <h1>
+            {{ solicitacao.codigo }}
+        </h1>
+
+        <p>
+            Leitura de produtos por EAN
+        </p>
+
+    </div>
+
+    <form method="post">
+
+        {% csrf_token %}
+
+        <div
+            style="
+                max-width:280px;
+            "
+        >
+
+            <label>
+                EAN
+            </label>
+
+            <input
+                type="text"
+                name="ean"
+                id="ean"
+                autocomplete="off"
+                autofocus
+            >
+
+        </div>
+
+        <button
+            class="btn"
+            type="submit"
+        >
+            Adicionar
+        </button>
+
+    </form>
+
+</div>
+
+<br>
+
+<div class="card">
+
+    <h2>
+        Itens da Solicitação
+    </h2>
+
+    <br>
+
+    <div
+        style="
+            display:flex;
+            justify-content:center;
+        "
+    >
+
+        <table
+            style="
+                width:100%;
+                border-collapse:collapse;
+            "
+        >
+
+            <thead>
+
+                <tr>
+
+                    <th
+                        style="
+                            text-align:center;
+                            padding:4px 12px;
+                        "
+                    >
+                        SKU
+                    </th>
+
+                    <th
+                        style="
+                            text-align:center;
+                            padding:4px 12px;
+                        "
+                    >
+                        EAN
+                    </th>
+
+                    <th
+                        style="
+                            text-align:center;
+                            padding:4px 12px;
+                        "
+                    >
+                        Família
+                    </th>
+
+                    <th
+                        style="
+                            text-align:center;
+                            padding:4px 12px;
+                        "
+                    >
+                        Qtd
+                    </th>
+
+                    <th
+                        style="
+                            text-align:center;
+                            padding:4px 12px;
+                        "
+                    >
+                        Fotos
+                    </th>
+
+                    <th
+                        style="
+                            text-align:center;
+                            padding:4px 12px;
+                        "
+                    >
+                        Ações
+                    </th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for item in itens %}
+
+                <tr>
+
+                    <td
+                        style="
+                            text-align:center;
+                            padding:3px 12px;
+                        "
+                    >
+                        {{ item.produto.sku }}
+                    </td>
+
+                    <td
+                        style="
+                            text-align:center;
+                            padding:3px 12px;
+                        "
+                    >
+                        {{ item.produto.ean }}
+                    </td>
+
+                    <td
+                        style="
+                            text-align:center;
+                            padding:3px 12px;
+                        "
+                    >
+                        {{ item.produto.familia }}
+                    </td>
+
+                    <td
+                        style="
+                            text-align:center;
+                            font-weight:bold;
+                            padding:3px 12px;
+                        "
+                    >
+                        {{ item.quantidade }}
+                    </td>
+
+                    <td
+                        style="
+                            text-align:center;
+                            padding:3px 12px;
+                        "
+                    >
+
+                        {% if item.fotos.count > 0 %}
+
+                            <span
+                                style="
+                                    color:green;
+                                    font-weight:bold;
+                                "
+                            >
+                                {{ item.fotos.count }}
+                                foto(s)
+                            </span>
+
+                        {% else %}
+
+                            <span
+                                style="
+                                    color:#d60000;
+                                    font-weight:bold;
+                                "
+                            >
+                                0 foto(s)
+                            </span>
+
+                        {% endif %}
+
+                    </td>
+
+                    <td
+                        style="
+                            text-align:center;
+                            padding:3px 12px;
+                            white-space:nowrap;
+                        "
+                    >
+
+                        <a
+                            href="{% url 'upload_foto_item' item.id %}"
+                            style="
+                                text-decoration:none;
+                                margin-right:12px;
+                            "
+                        >
+                            📷 Foto
+                        </a>
+
+                        <a
+                            href="{% url 'remover_item_solicitacao' item.id %}"
+                            style="
+                                color:#d60000;
+                                text-decoration:none;
+                                font-weight:bold;
+                            "
+                        >
+                            Remover
+                        </a>
+
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+
+                    <td
+                        colspan="6"
+                        style="
+                            text-align:center;
+                            padding:10px;
+                        "
+                    >
+                        Nenhum item adicionado.
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <br>
+
+    <div
+        style="
+            text-align:center;
+        "
+    >
+
+        <strong>Total de SKUs:</strong>
+
+        {{ total_itens }}
+
+        &nbsp;&nbsp;&nbsp;&nbsp;
+
+        <strong>Total de Peças:</strong>
+
+        {{ total_quantidade }}
+
+    </div>
+
+</div>
+
+<br>
+
+<form
+    method="post"
+    action="{% url 'finalizar_solicitacao' solicitacao.id %}"
+>
+
+    {% csrf_token %}
+
+    <button
+        class="btn"
+        type="submit"
+    >
+        Finalizar Solicitação
+    </button>
+
+</form>
+
+<script>
+
+window.onload = function(){
+
+    document
+        .getElementById(
+            "ean"
+        )
+        .focus();
+
+};
+
+</script>
+
+{% endblock %}

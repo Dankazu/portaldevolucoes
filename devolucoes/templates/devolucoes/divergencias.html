@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Divergências
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+
+    <div class="page-title">
+
+        <h1>
+
+            Análise de Divergências
+
+        </h1>
+
+    </div>
+
+    <form method="post">
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <button
+            class="btn"
+            type="submit"
+        >
+
+            Analisar
+
+        </button>
+
+    </form>
+
+</div>
+
+{% endblock %}

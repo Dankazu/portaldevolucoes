@@ -1,0 +1,258 @@
+{% extends 'base.html' %}
+
+{% block title %}
+{{ solicitacao.codigo }}
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+
+    <h1>
+        {{ solicitacao.codigo }}
+    </h1>
+
+    <br>
+
+    <p>
+        <strong>Loja:</strong>
+        {{ solicitacao.loja }}
+    </p>
+
+    <p>
+        <strong>Motivo:</strong>
+        {{ solicitacao.get_motivo_display }}
+    </p>
+
+    <p>
+        <strong>Status:</strong>
+        {{ solicitacao.get_status_display }}
+    </p>
+
+    {% if solicitacao.observacao %}
+
+    <p>
+        <strong>Observação:</strong>
+        {{ solicitacao.observacao }}
+    </p>
+
+    {% endif %}
+
+</div>
+
+<br>
+
+<div class="card">
+
+    <h2>
+
+        Itens da Solicitação
+
+    </h2>
+
+    <br>
+
+    <table
+        style="
+            width:100%;
+            border-collapse:collapse;
+            table-layout:fixed;
+        "
+    >
+
+        <thead>
+
+            <tr>
+
+                <th style="text-align:center;">
+                    SKU
+                </th>
+
+                <th style="text-align:center;">
+                    EAN
+                </th>
+
+                <th style="text-align:center;">
+                    Família
+                </th>
+
+                <th style="text-align:center;">
+                    Quantidade
+                </th>
+
+                <th style="text-align:center;">
+                    Foto
+                </th>
+
+            </tr>
+
+        </thead>
+
+        <tbody>
+
+            {% for item in itens %}
+
+            <tr>
+
+                <td
+                    style="
+                        text-align:center;
+                        vertical-align:middle;
+                        padding:12px;
+                    "
+                >
+                    {{ item.produto.sku }}
+                </td>
+
+                <td
+                    style="
+                        text-align:center;
+                        vertical-align:middle;
+                        padding:12px;
+                    "
+                >
+                    {{ item.produto.ean }}
+                </td>
+
+                <td
+                    style="
+                        text-align:center;
+                        vertical-align:middle;
+                        padding:12px;
+                    "
+                >
+                    {{ item.produto.familia }}
+                </td>
+
+                <td
+                    style="
+                        text-align:center;
+                        vertical-align:middle;
+                        font-weight:bold;
+                        padding:12px;
+                    "
+                >
+                    {{ item.quantidade }}
+                </td>
+
+                <td
+                    style="
+                        text-align:center;
+                        vertical-align:middle;
+                        padding:12px;
+                    "
+                >
+
+                    {% if item.fotos.exists %}
+
+                        {% for foto in item.fotos.all %}
+
+                            <a
+                                href="{{ foto.foto.url }}"
+                                target="_blank"
+                            >
+
+                                <img
+                                    src="{{ foto.foto.url }}"
+                                    alt="Foto"
+                                    style="
+                                        width:60px;
+                                        height:60px;
+                                        object-fit:cover;
+                                        border-radius:6px;
+                                        border:1px solid #ddd;
+                                        display:block;
+                                        margin:auto;
+                                    "
+                                >
+
+                            </a>
+
+                        {% endfor %}
+
+                    {% else %}
+
+                        <span
+                            style="
+                                color:#999;
+                                font-size:12px;
+                            "
+                        >
+                            Sem foto
+                        </span>
+
+                    {% endif %}
+
+                </td>
+
+            </tr>
+
+            {% empty %}
+
+            <tr>
+
+                <td
+                    colspan="5"
+                    style="
+                        text-align:center;
+                        padding:20px;
+                    "
+                >
+
+                    Nenhum item encontrado.
+
+                </td>
+
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<br>
+
+<div
+    class="card"
+    style="
+        padding:20px;
+    "
+>
+
+    <div
+        style="
+            display:flex;
+            gap:12px;
+            align-items:center;
+        "
+    >
+
+        <a
+            class="btn"
+            href="{% url 'aprovar_solicitacao' solicitacao.id %}"
+        >
+
+            Aprovar
+
+        </a>
+
+        <a
+            class="btn"
+            style="
+                background:#c62828;
+            "
+            href="{% url 'reprovar_solicitacao' solicitacao.id %}"
+        >
+
+            Reprovar
+
+        </a>
+
+    </div>
+
+</div>
+
+{% endblock %}

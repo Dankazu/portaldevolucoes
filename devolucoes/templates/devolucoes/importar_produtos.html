@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Importar Produtos
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+
+    <div class="page-title">
+
+        <h1>
+
+            Importar Produtos
+
+        </h1>
+
+        <p>
+
+            Atualização incremental da base de SKU, EAN e Família.
+
+        </p>
+
+    </div>
+
+    <form
+        method="post"
+        enctype="multipart/form-data"
+    >
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <button
+            type="submit"
+            class="btn"
+        >
+
+            Importar Produtos
+
+        </button>
+
+    </form>
+
+    {% if resultado %}
+
+        <div
+            class="alert"
+            style="
+                margin-top:20px;
+            "
+        >
+
+            Inseridos:
+            {{ resultado.inseridos }}
+
+            <br>
+
+            Atualizados:
+            {{ resultado.atualizados }}
+
+            <br>
+
+            Erros:
+            {{ resultado.erros }}
+
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

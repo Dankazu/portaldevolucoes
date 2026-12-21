@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Anexar Foto
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+
+    <h1>Anexar Foto</h1>
+
+    <br>
+
+    <p>
+
+        <strong>SKU:</strong>
+
+        {{ item.produto.sku }}
+
+    </p>
+
+    <p>
+
+        <strong>EAN:</strong>
+
+        {{ item.produto.ean }}
+
+    </p>
+
+    <br>
+
+    <form
+        method="post"
+        enctype="multipart/form-data"
+    >
+
+        {% csrf_token %}
+
+        <input
+            type="file"
+            name="foto"
+            accept="image/*"
+            required
+        >
+
+        <br><br>
+
+        <button
+            class="btn"
+            type="submit"
+        >
+            Enviar
+        </button>
+
+    </form>
+
+</div>
+
+{% endblock %}

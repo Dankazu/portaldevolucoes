@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Importar XML
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+
+    <div class="page-title">
+
+        <h1>
+            {{ devolucao.codigo_processo }}
+        </h1>
+
+        <p>
+            Importação de XML de Origem
+        </p>
+
+    </div>
+
+    <form
+        method="post"
+        enctype="multipart/form-data"
+    >
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <button
+            class="btn"
+            type="submit"
+        >
+            Importar XML
+        </button>
+
+        <a
+            href="{% url 'visualizar_devolucao' devolucao.id %}"
+            style="
+                margin-left:10px;
+                text-decoration:none;
+            "
+        >
+            Cancelar
+        </a>
+
+    </form>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.Python
+build/
+dist/
+
+# Ambientes virtuais
+venv/
+venv_old/
+.venv/
+env/
+ENV/
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Banco de dados local
+*.sqlite3
+*.sqlite3-journal
+db.sqlite3
+
+# Arquivos de mídia e uploads locais
+/media/
+/solicitacoes/
+/staticfiles/
+
+# Planilhas e dados operacionais locais
+*.xlsx
+*.xls
+
+# Logs e arquivos temporários
+*.log
+views_numerado.txt
+
+# IDEs e editores
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,418 @@
+{% extends 'base.html' %}
+
+{% block title %}
+{{ devolucao.codigo_processo }} | TODOMODA
+{% endblock %}
+
+{% block content %}
+
+<style>
+    .central-devolucao {
+        max-width: 1100px;
+        margin: 0 auto;
+        font-size: 13px;
+    }
+
+    .central-devolucao .card {
+        margin-bottom: 14px;
+        padding: 16px;
+    }
+
+    .central-devolucao h1 {
+        font-size: 19px;
+        margin-bottom: 6px;
+    }
+
+    .central-devolucao h2 {
+        font-size: 16px;
+        margin-bottom: 12px;
+    }
+
+    .central-devolucao p {
+        font-size: 13px;
+        margin-bottom: 7px;
+    }
+
+    .central-devolucao .tabela-container {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .central-devolucao table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+    }
+
+    .central-devolucao th,
+    .central-devolucao td {
+        padding: 8px 10px;
+        border-bottom: 1px solid #eee;
+        text-align: left;
+        vertical-align: middle;
+    }
+
+    .central-devolucao th {
+        font-weight: 700;
+        background: #f8f8f8;
+    }
+
+    .central-devolucao .centro {
+        text-align: center;
+    }
+
+    .central-devolucao .acoes {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .central-devolucao .acoes form {
+        margin: 0;
+    }
+
+    .central-devolucao .btn {
+        display: inline-block;
+        padding: 8px 14px;
+        font-size: 12px;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    .central-devolucao .cabecalho-secao {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+    }
+
+    .central-devolucao .cabecalho-secao h2 {
+        margin: 0;
+    }
+
+    .central-devolucao .status-ok {
+        color: #16803c;
+        font-weight: 700;
+    }
+
+    .central-devolucao .status-erro {
+        color: #c62828;
+        font-weight: 700;
+    }
+
+    .central-devolucao .status-pendente {
+        color: #956000;
+        font-weight: 700;
+    }
+
+    @media (max-width: 600px) {
+        .central-devolucao .card {
+            padding: 12px;
+        }
+
+        .central-devolucao table {
+            min-width: 600px;
+        }
+
+        .central-devolucao .acoes {
+            width: 100%;
+        }
+    }
+</style>
+
+<div class="central-devolucao">
+
+    <!-- DADOS DA DEVOLUÇÃO -->
+
+    <div class="card">
+
+        <h1>{{ devolucao.codigo_processo }}</h1>
+
+        <p>Central da Devolução</p>
+
+        <p>
+            <strong>Tipo:</strong>
+            {{ devolucao.get_tipo_display }}
+        </p>
+
+        <p>
+            <strong>Status:</strong>
+            {{ devolucao.get_status_display }}
+        </p>
+
+        <p>
+            <strong>Loja:</strong>
+            {{ devolucao.loja }}
+        </p>
+
+        {% if devolucao.solicitacao_origem %}
+        <p>
+            <strong>Solicitação de origem:</strong>
+            {{ devolucao.solicitacao_origem.codigo }}
+        </p>
+        {% endif %}
+
+    </div>
+
+    <!-- ITENS DA DEVOLUÇÃO -->
+
+    <div class="card">
+
+        <h2>Itens da Devolução</h2>
+
+        <div class="tabela-container">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>SKU</th>
+                        <th>EAN</th>
+                        <th>Família</th>
+                        <th class="centro">Quantidade</th>
+                        <th class="centro">Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in itens %}
+
+                    <tr>
+                        <td>{{ item.sku }}</td>
+
+                        <td>{{ item.ean|default:"-" }}</td>
+
+                        <td>
+                            {{ item.produto.familia|default:"-" }}
+                        </td>
+
+                        <td class="centro">
+                            {{ item.quantidade_solicitada }}
+                        </td>
+
+                        <td class="centro">
+                            {{ item.get_status_validacao_display }}
+                        </td>
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="5" class="centro">
+                            Nenhum item encontrado.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    <!-- XMLS IMPORTADOS -->
+
+    <div class="card">
+
+        <div class="cabecalho-secao">
+
+            <h2>XMLs Importados</h2>
+
+            <div class="acoes">
+
+                <a
+                    class="btn"
+                    href="{% url 'importar_xml_devolucao' devolucao.id %}"
+                >
+                    Importar XML
+                </a>
+
+                {% if xmls %}
+
+                <form
+                    method="post"
+                    action="{% url 'validar_xml_devolucao' devolucao.id %}"
+                >
+                    {% csrf_token %}
+
+                    <button
+                        class="btn"
+                        type="submit"
+                    >
+                        Validar XML
+                    </button>
+                </form>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+        <p>
+            <strong>Itens XML registrados:</strong>
+            {{ xmls.count }}
+        </p>
+
+        {% if xmls %}
+
+        <div class="tabela-container">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>NF</th>
+                        <th>SKU</th>
+                        <th class="centro">Quantidade</th>
+                        <th>Arquivo</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for xml in xmls %}
+
+                    <tr>
+                        <td>{{ xml.numero_nf|default:"-" }}</td>
+                        <td>{{ xml.sku }}</td>
+
+                        <td class="centro">
+                            {{ xml.quantidade }}
+                        </td>
+
+                        <td>
+                            {{ xml.arquivo_xml }}
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        {% else %}
+
+        <p>Nenhum XML importado.</p>
+
+        {% endif %}
+
+    </div>
+
+    <!-- RESULTADO DA VALIDAÇÃO -->
+
+    <div class="card">
+
+        <h2>Resultado da Validação</h2>
+
+        {% with divergencias=devolucao.divergencia_set.all %}
+
+        {% if divergencias %}
+
+        <p>
+            <strong>SKUs comparados:</strong>
+            {{ divergencias.count }}
+        </p>
+
+        <div class="tabela-container">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>SKU</th>
+                        <th class="centro">Qtd. Solicitada</th>
+                        <th class="centro">Qtd. XML</th>
+                        <th class="centro">Resultado</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for divergencia in divergencias %}
+
+                    <tr>
+
+                        <td>
+                            {{ divergencia.sku }}
+                        </td>
+
+                        <td class="centro">
+                            {{ divergencia.quantidade_planilha }}
+                        </td>
+
+                        <td class="centro">
+                            {{ divergencia.quantidade_xml }}
+                        </td>
+
+                        <td class="centro">
+
+                            {% if divergencia.status == "OK" %}
+
+                            <span class="status-ok">
+                                OK
+                            </span>
+
+                            {% elif divergencia.status == "DIVERGENTE" %}
+
+                            <span class="status-erro">
+                                Quantidade divergente
+                            </span>
+
+                            {% elif divergencia.status == "NAO_ENCONTRADO_NO_XML" %}
+
+                            <span class="status-erro">
+                                Ausente no XML
+                            </span>
+
+                            {% elif divergencia.status == "EXISTE_APENAS_NO_XML" %}
+
+                            <span class="status-erro">
+                                Somente no XML
+                            </span>
+
+                            {% else %}
+
+                            <span class="status-pendente">
+                                {{ divergencia.get_status_display }}
+                            </span>
+
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        {% else %}
+
+        <p>
+            Nenhuma validação registrada para esta devolução.
+        </p>
+
+        {% endif %}
+
+        {% endwith %}
+
+    </div>
+
+</div>
+
+{% endblock %}

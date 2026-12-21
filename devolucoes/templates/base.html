@@ -1,0 +1,177 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>
+
+        {% block title %}
+        TODOMODA | Portal de Devoluções
+        {% endblock %}
+
+    </title>
+
+    <link
+        rel="stylesheet"
+        href="{% static 'css/style.css' %}"
+    >
+
+</head>
+
+<body>
+
+    <button
+        class="menu-toggle"
+        onclick="toggleMenu()"
+    >
+        ☰
+    </button>
+
+    <header class="header">
+
+        <div class="header-container">
+
+            <div>
+
+                <div class="logo">
+                    TODOMODA
+                </div>
+
+                <div class="subtitulo">
+                    Portal de Devoluções
+                </div>
+
+            </div>
+
+        </div>
+
+    </header>
+
+    <aside
+        id="sidebar"
+        class="sidebar"
+    >
+
+        <a
+            href="/"
+            class="menu-item"
+        >
+            🏠 Home
+        </a>
+
+        <a
+            href="/solicitacoes/nova/"
+            class="menu-item"
+        >
+            🛒 Nova Solicitação
+        </a>
+
+        <a
+            href="/solicitacoes/analise/"
+            class="menu-item"
+        >
+            📋 Solicitações em Análise
+        </a>
+
+        <a
+            href="/produtos/importar/"
+            class="menu-item"
+        >
+            📦 Importar Produtos
+        </a>
+
+        <a
+            href="/devolucoes/divergencias/"
+            class="menu-item"
+        >
+            ⚠️ Divergências
+        </a>
+
+        <a
+            href="/admin/devolucoes/demandaaprovacao/"
+            class="menu-item"
+        >
+            ✅ Aprovações
+        </a>
+
+        <a
+            href="/admin/devolucoes/produto/"
+            class="menu-item"
+        >
+            🏷️ Produtos
+        </a>
+
+        <a
+            href="/admin/devolucoes/devolucao/"
+            class="menu-item"
+        >
+            🔄 Devoluções
+        </a>
+
+        <a
+            href="/admin/"
+            class="menu-item"
+        >
+            ⚙️ Administração
+        </a>
+
+    </aside>
+
+    <main class="main-content">
+
+        {% if messages %}
+
+            {% for message in messages %}
+
+                <div
+                    style="
+                        margin-bottom:15px;
+                        padding:15px;
+                        border-radius:8px;
+                        font-weight:600;
+
+                        {% if message.tags == 'success' %}
+                            background:#e8fff0;
+                            border:1px solid #8fd6a3;
+                            color:#0f7a2b;
+                        {% elif message.tags == 'error' %}
+                            background:#ffe5e5;
+                            border:1px solid #ffb5b5;
+                            color:#b50000;
+                        {% elif message.tags == 'warning' %}
+                            background:#fff4d6;
+                            border:1px solid #ffd76b;
+                            color:#8c6500;
+                        {% else %}
+                            background:#f5f5f5;
+                            border:1px solid #ddd;
+                            color:#333;
+                        {% endif %}
+                    "
+                >
+
+                    {{ message }}
+
+                </div>
+
+            {% endfor %}
+
+        {% endif %}
+
+        {% block content %}
+        {% endblock %}
+
+    </main>
+
+</body>
+
+</html>

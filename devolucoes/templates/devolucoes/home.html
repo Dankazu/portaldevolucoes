@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+
+{% block title %}
+TODOMODA | Portal de Devoluções
+{% endblock %}
+
+{% block content %}
+
+<div class="page-title">
+
+    <h1>
+
+        Portal de Devoluções
+
+    </h1>
+
+    <p>
+
+        Gestão de devoluções, produtos,
+        XMLs e aprovações.
+
+    </p>
+
+</div>
+
+<div class="cards">
+
+    <a
+        class="card"
+        href="/solicitacoes/nova/"
+    >
+
+        <h2>
+
+            Nova Solicitação
+
+        </h2>
+
+        <p>
+
+            Registrar devolução pelo portal.
+
+        </p>
+
+    </a>
+
+    <a
+        class="card"
+        href="/produtos/importar/"
+    >
+
+        <h2>
+
+            Importar Produtos
+
+        </h2>
+
+        <p>
+
+            Atualização de SKU, EAN e Família.
+
+        </p>
+
+    </a>
+
+    <a
+        class="card"
+        href="/devolucoes/xml/"
+    >
+
+        <h2>
+
+            Validar XML
+
+        </h2>
+
+        <p>
+
+            Importação e validação dos XMLs.
+
+        </p>
+
+    </a>
+
+    <a
+        class="card"
+        href="/devolucoes/divergencias/"
+    >
+
+        <h2>
+
+            Divergências
+
+        </h2>
+
+        <p>
+
+            Comparação entre devolução e XML.
+
+        </p>
+
+    </a>
+
+    <a
+        class="card"
+        href="/admin/devolucoes/demandaaprovacao/"
+    >
+
+        <h2>
+
+            Aprovações
+
+        </h2>
+
+        <p>
+
+            Demandas pendentes.
+
+        </p>
+
+    </a>
+
+    <a
+        class="card"
+        href="/admin/"
+    >
+
+        <h2>
+
+            Administração
+
+        </h2>
+
+        <p>
+
+            Cadastros e manutenção.
+
+        </p>
+
+    </a>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Solicitações em Análise
+{% endblock %}
+
+{% block content %}
+
+<div class="card">
+
+    <h1 style="font-size: 18px;">
+
+        Solicitações em Análise
+
+    </h1>
+
+</div>
+
+<br>
+
+{% for solicitacao in solicitacoes %}
+
+<div class="card">
+
+    <h2>
+
+        {{ solicitacao.codigo }}
+
+    </h2>
+
+    <p>
+
+        Loja:
+        {{ solicitacao.loja }}
+
+    </p>
+
+    <p>
+
+        Motivo:
+        {{ solicitacao.get_motivo_display }}
+
+    </p>
+
+    <p>
+
+        Status:
+        {{ solicitacao.get_status_display }}
+
+    </p>
+
+    <br>
+
+   <div
+    style="
+        display:flex;
+        gap:10px;
+        margin-top:15px;
+    "
+>
+
+    <a
+        class="btn"
+        href="{% url 'visualizar_solicitacao' solicitacao.id %}"
+    >
+        Visualizar
+    </a>
+
+    <a
+        class="btn"
+        href="{% url 'aprovar_solicitacao' solicitacao.id %}"
+    >
+        Aprovar
+    </a>
+
+    <a
+        class="btn"
+        href="{% url 'reprovar_solicitacao' solicitacao.id %}"
+        style="
+            background:#c62828;
+        "
+    >
+        Reprovar
+    </a>
+
+</div>
+
+
+</div>
+
+<br>
+
+{% empty %}
+
+<div class="card">
+
+    Nenhuma solicitação aguardando análise.
+
+</div>
+
+{% endfor %}
+
+{% endblock %}

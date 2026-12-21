@@ -1,0 +1,37 @@
+PROJETO DEVOLUÇÕES
+
+Ativar ambiente:
+
+venv\Scripts\activate
+
+Rodar servidor:
+
+python manage.py runserver
+
+Verificar projeto:
+
+python manage.py check
+
+Criar migrations:
+
+python manage.py makemigrations
+
+Aplicar migrations:
+
+python manage.py migrate
+
+Abrir shell:
+
+python manage.py shell
+
+Admin:
+
+http://127.0.0.1:8000/admin/
+
+Home:
+
+http://127.0.0.1:8000/
+
+Divergências:
+
+http://127.0.0.1:8000/devolucoes/divergencias/
