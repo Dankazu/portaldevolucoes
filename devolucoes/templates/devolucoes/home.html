@@ -9,136 +9,153 @@ TODOMODA | Portal de Devoluções
 <div class="page-title">
 
     <h1>
-
         Portal de Devoluções
-
     </h1>
 
     <p>
-
         Gestão de devoluções, produtos,
         XMLs e aprovações.
-
     </p>
 
 </div>
 
-<div class="cards">
+<section class="fluxo" aria-labelledby="fluxo-titulo">
 
-    <a
-        class="card"
-        href="/solicitacoes/nova/"
-    >
+    <h2 id="fluxo-titulo" class="fluxo-titulo">
+        Caminho de uma devolução
+    </h2>
 
-        <h2>
+    <ol class="fluxo-etapas">
 
-            Nova Solicitação
+        <li class="fluxo-etapa">
+            <a class="fluxo-card" href="/solicitacoes/nova/">
+                <span class="fluxo-numero">1</span>
+                <span class="fluxo-quem">Loja</span>
+                <h3>Nova Solicitação</h3>
+                <p>Registrar devolução pelo portal, bipar os EANs e anexar as fotos.</p>
+            </a>
+        </li>
 
-        </h2>
+        <li class="fluxo-etapa">
+            <a class="fluxo-card" href="/solicitacoes/analise/">
+                <span class="fluxo-numero">2</span>
+                <span class="fluxo-quem">Administrador</span>
+                <h3>Análise e aprovação</h3>
+                <p>Conferir os itens e as fotos, e aprovar ou reprovar.</p>
+            </a>
+        </li>
 
-        <p>
+        <li class="fluxo-etapa">
+            <a class="fluxo-card" href="/admin/devolucoes/devolucao/">
+                <span class="fluxo-numero">3</span>
+                <span class="fluxo-quem">Automático</span>
+                <h3>Devolução gerada</h3>
+                <p>A aprovação cria a devolução com os itens aprovados.</p>
+            </a>
+        </li>
 
-            Registrar devolução pelo portal.
+        <li class="fluxo-etapa">
+            <a class="fluxo-card" href="/devolucoes/xml/">
+                <span class="fluxo-numero">4</span>
+                <span class="fluxo-quem">Fiscal</span>
+                <h3>Validar XML</h3>
+                <p>Importação e validação dos XMLs das notas.</p>
+            </a>
+        </li>
 
-        </p>
+        <li class="fluxo-etapa">
+            <a class="fluxo-card" href="/devolucoes/divergencias/">
+                <span class="fluxo-numero">5</span>
+                <span class="fluxo-quem">Fiscal</span>
+                <h3>Divergências</h3>
+                <p>Comparação entre devolução e XML.</p>
+            </a>
+        </li>
 
-    </a>
+        <li class="fluxo-etapa fluxo-em-breve">
+            <div class="fluxo-card">
+                <span class="fluxo-numero">6</span>
+                <span class="fluxo-quem">Em breve</span>
+                <h3>Conferência no CD</h3>
+                <p>Contagem física dos produtos no centro de distribuição.</p>
+            </div>
+        </li>
 
-    <a
-        class="card"
-        href="/produtos/importar/"
-    >
+        <li class="fluxo-etapa fluxo-em-breve">
+            <div class="fluxo-card">
+                <span class="fluxo-numero">7</span>
+                <span class="fluxo-quem">Em breve</span>
+                <h3>Ressarcimento</h3>
+                <p>Crédito ao franqueado e encerramento da devolução.</p>
+            </div>
+        </li>
 
-        <h2>
+    </ol>
 
-            Importar Produtos
+</section>
 
-        </h2>
+<section class="apoio" aria-labelledby="apoio-titulo">
 
-        <p>
+    <h2 id="apoio-titulo" class="fluxo-titulo">
+        Cadastros e apoio
+    </h2>
 
-            Atualização de SKU, EAN e Família.
+    <div class="cards">
 
-        </p>
+        <a
+            class="card"
+            href="/produtos/importar/"
+        >
+            <h2>
+                Importar Produtos
+            </h2>
+            <p>
+                Atualização de SKU, EAN e Família.
+            </p>
+        </a>
 
-    </a>
+        <a
+            class="card"
+            href="/admin/devolucoes/demandaaprovacao/"
+        >
+            <h2>
+                Aprovações
+            </h2>
+            <p>
+                Demandas pendentes.
+            </p>
+        </a>
 
-    <a
-        class="card"
-        href="/devolucoes/xml/"
-    >
+        <a
+            class="card"
+            href="/admin/"
+        >
+            <h2>
+                Administração
+            </h2>
+            <p>
+                Cadastros e manutenção.
+            </p>
+        </a>
 
-        <h2>
+        {% if user.is_superuser %}
 
-            Validar XML
+        <a
+            class="card"
+            href="{% url 'regras' %}"
+        >
+            <h2>
+                Regras de Negócio
+            </h2>
+            <p>
+                Como o sistema deve funcionar e o que testar.
+            </p>
+        </a>
 
-        </h2>
+        {% endif %}
 
-        <p>
+    </div>
 
-            Importação e validação dos XMLs.
-
-        </p>
-
-    </a>
-
-    <a
-        class="card"
-        href="/devolucoes/divergencias/"
-    >
-
-        <h2>
-
-            Divergências
-
-        </h2>
-
-        <p>
-
-            Comparação entre devolução e XML.
-
-        </p>
-
-    </a>
-
-    <a
-        class="card"
-        href="/admin/devolucoes/demandaaprovacao/"
-    >
-
-        <h2>
-
-            Aprovações
-
-        </h2>
-
-        <p>
-
-            Demandas pendentes.
-
-        </p>
-
-    </a>
-
-    <a
-        class="card"
-        href="/admin/"
-    >
-
-        <h2>
-
-            Administração
-
-        </h2>
-
-        <p>
-
-            Cadastros e manutenção.
-
-        </p>
-
-    </a>
-
-</div>
+</section>
 
 {% endblock %}
