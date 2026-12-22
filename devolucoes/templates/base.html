@@ -69,6 +69,8 @@
 
         <div class="conteudo">
 
+            {# id usado pela bipagem sem recarregar a página (portal.js) #}
+            <div id="mensagens">
             {% for message in messages %}
 
                 <div class="mensagem{% if message.tags %} mensagem-{{ message.tags }}{% endif %}" role="status">
@@ -78,6 +80,7 @@
                 </div>
 
             {% endfor %}
+            </div>
 
             {% block content %}
             {% endblock %}

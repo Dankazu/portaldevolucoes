@@ -4,19 +4,23 @@
 
     // 1) TABELAS: cada célula recebe o nome da coluna (para o modo cartão
     //    no celular) e o mesmo alinhamento do título da coluna.
-    document.querySelectorAll("table.tabela, table.tabela-resultado").forEach(function (tabela) {
-        const titulos = Array.from(tabela.querySelectorAll("thead th"));
-        tabela.querySelectorAll("tbody tr").forEach(function (linha) {
-            Array.from(linha.children).forEach(function (celula, i) {
-                const titulo = titulos[i];
-                if (!titulo || celula.colSpan > 1) return;
-                celula.dataset.rotulo = titulo.textContent.trim();
-                if (titulo.classList.contains("centro")) celula.classList.add("centro");
-                if (titulo.classList.contains("direita")) celula.classList.add("direita");
+    function prepararTabelas(raiz) {
+        raiz.querySelectorAll("table.tabela, table.tabela-resultado").forEach(function (tabela) {
+            const titulos = Array.from(tabela.querySelectorAll("thead th"));
+            tabela.querySelectorAll("tbody tr").forEach(function (linha) {
+                Array.from(linha.children).forEach(function (celula, i) {
+                    const titulo = titulos[i];
+                    if (!titulo || celula.colSpan > 1) return;
+                    celula.dataset.rotulo = titulo.textContent.trim();
+                    if (titulo.classList.contains("centro")) celula.classList.add("centro");
+                    if (titulo.classList.contains("direita")) celula.classList.add("direita");
+                });
             });
+            tabela.classList.add("tabela-cartoes");
         });
-        tabela.classList.add("tabela-cartoes");
-    });
+    }
+
+    prepararTabelas(document);
 
     // 2) CONFIRMAÇÃO no padrão TODOMODA para ações que não dá para desfazer
     //    (formulários com data-confirmar). Sem a janela cinza do navegador.
@@ -60,6 +64,7 @@
     document.addEventListener("submit", function (e) {
         const form = e.target;
         if (form.method === "dialog") return;
+        if ("bipagem" in form.dataset) return; // tratado na BIPAGEM, abaixo
         if (form.dataset.confirmar && !form.dataset.confirmado) {
             e.preventDefault();
             abrirConfirmacao(form);
@@ -161,6 +166,113 @@
         // Enter na busca não envia o formulário: só confirma a escolha.
         caixa.addEventListener("keydown", function (evento) {
             if (evento.key === "Enter") { evento.preventDefault(); lista.focus(); }
+        });
+    });
+
+    // BIPAGEM SEM RECARREGAR (formulários com data-bipagem): o leitor digita
+    // o EAN e aperta Enter; a leitura vai por trás e só a lista
+    // (data-bipagem-area) e as mensagens são trocadas. O campo fica livre na
+    // hora: leituras feitas enquanto a anterior ainda está indo entram numa
+    // fila e são enviadas na ordem, sem perder nenhuma.
+    document.querySelectorAll("form[data-bipagem]").forEach(function (form) {
+        if (!window.fetch || !window.DOMParser || !window.FormData) return;
+
+        const campoEan = form.querySelector("[name=ean]");
+        const campoQtd = form.querySelector("[name=quantidade]");
+        const aviso = document.createElement("p");
+        aviso.className = "bipagem-status";
+        aviso.setAttribute("aria-live", "polite");
+        form.appendChild(aviso);
+
+        const fila = [];
+        let enviando = false;
+        // EANs cuja leitura não chegou ao servidor: o aviso fica na tela até
+        // o mesmo EAN ser bipado de novo com sucesso.
+        const falhas = [];
+
+        function atualizarAviso() {
+            const pendentes = fila.length + (enviando ? 1 : 0);
+            aviso.textContent = pendentes === 0 ? "" :
+                pendentes === 1 ? "Enviando 1 leitura…" : "Enviando " + pendentes + " leituras…";
+        }
+
+        function mostrarFalhas() {
+            const caixa = document.getElementById("mensagens");
+            if (!caixa) return;
+            const antigo = caixa.querySelector(".bipagem-falhas");
+            if (antigo) antigo.remove();
+            if (falhas.length === 0) return;
+            const div = document.createElement("div");
+            div.className = "mensagem mensagem-error bipagem-falhas";
+            div.setAttribute("role", "alert");
+            div.textContent = (falhas.length === 1 ?
+                "Leitura não registrada (falha de conexão): EAN " :
+                "Leituras não registradas (falha de conexão): EANs ") +
+                falhas.join(", ") + ". Bipe de novo.";
+            caixa.prepend(div);
+        }
+
+        function trocar(doc) {
+            const novas = doc.getElementById("mensagens");
+            const atuais = document.getElementById("mensagens");
+            if (novas && atuais) atuais.innerHTML = novas.innerHTML;
+            document.querySelectorAll("[data-bipagem-area]").forEach(function (area) {
+                const nova = doc.querySelector('[data-bipagem-area="' + area.dataset.bipagemArea + '"]');
+                if (!nova) return;
+                const copia = document.importNode(nova, true);
+                area.replaceWith(copia);
+                prepararTabelas(copia);
+            });
+        }
+
+        function proxima() {
+            if (enviando || fila.length === 0) { atualizarAviso(); return; }
+            enviando = true;
+            atualizarAviso();
+            const dados = fila.shift();
+            const ean = dados.get("ean");
+            fetch(form.action || window.location.href, {
+                method: "POST",
+                body: dados,
+                credentials: "same-origin",
+                headers: { "X-Bipagem": "1" },
+            })
+                .then(function (resposta) {
+                    // Redirecionou (sessão expirou, solicitação já enviada...):
+                    // segue para onde o servidor mandou.
+                    if (resposta.redirected) { window.location.href = resposta.url; return null; }
+                    if (!resposta.ok) throw new Error("HTTP " + resposta.status);
+                    return resposta.text();
+                })
+                .then(function (html) {
+                    if (html === null) return;
+                    const doc = new DOMParser().parseFromString(html, "text/html");
+                    // A tela mudou (ex.: conferência concluída): recarrega.
+                    if (!doc.querySelector("form[data-bipagem]")) { window.location.reload(); return; }
+                    const i = falhas.indexOf(ean);
+                    if (i >= 0) falhas.splice(i, 1);
+                    trocar(doc);
+                    mostrarFalhas();
+                })
+                .catch(function () {
+                    if (falhas.indexOf(ean) < 0) falhas.push(ean);
+                    mostrarFalhas();
+                })
+                .finally(function () {
+                    enviando = false;
+                    proxima();
+                });
+        }
+
+        form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            const ean = (campoEan.value || "").trim();
+            if (!ean) { campoEan.focus(); return; }
+            fila.push(new FormData(form));
+            campoEan.value = "";
+            if (campoQtd) campoQtd.value = campoQtd.defaultValue || "1";
+            campoEan.focus();
+            proxima();
         });
     });
 })();

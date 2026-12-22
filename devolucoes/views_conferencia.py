@@ -3,10 +3,12 @@
 from functools import wraps
 
 from django.contrib import messages
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .acesso import devolucoes_visiveis, pode_conferir_fisico
+from .views import bipagem_por_tras
 from .models import ConferenciaFisica, ItemConferencia, ItemXMLOrigem
 
 ROTULOS = dict(ItemConferencia.RESULTADO_CHOICES)
@@ -67,14 +69,33 @@ def lista_conferencia(request):
     )
 
 
+def _conferencia_da(devolucao):
+    conferencia = (
+        ConferenciaFisica.objects
+        .select_related("conferente", "concluida_por")
+        .filter(devolucao=devolucao)
+        .first()
+    )
+    if conferencia:
+        conferencia.devolucao = devolucao  # já carregada: sem nova consulta
+    return conferencia
+
+
 @somente_conferente
 def conferencia(request, devolucao_id):
 
     devolucao = _devolucao(request, devolucao_id)
 
-    conferencia = ConferenciaFisica.objects.filter(devolucao=devolucao).first()
+    return _tela_conferencia(request, devolucao, _conferencia_da(devolucao))
 
-    possui_xml = ItemXMLOrigem.objects.filter(devolucao=devolucao).exists()
+
+def _tela_conferencia(request, devolucao, conferencia):
+
+    # Só importa antes de iniciar: a conferência só começa com XML.
+    possui_xml = (
+        conferencia is not None
+        or ItemXMLOrigem.objects.filter(devolucao=devolucao).exists()
+    )
 
     linhas = linhas_da_conferencia(conferencia) if conferencia else []
 
@@ -134,7 +155,10 @@ def iniciar_conferencia(request, devolucao_id):
 def bipar_peca(request, devolucao_id):
 
     devolucao = _devolucao(request, devolucao_id)
-    conferencia = get_object_or_404(ConferenciaFisica, devolucao=devolucao)
+    conferencia = _conferencia_da(devolucao)
+
+    if conferencia is None:
+        raise Http404
 
     try:
         quantidade = int(request.POST.get("quantidade") or 1)
@@ -157,6 +181,9 @@ def bipar_peca(request, devolucao_id):
                 f"EAN {item.ean} não está no cadastro de produtos. "
                 f"Registrado como não identificado."
             )
+
+    if bipagem_por_tras(request):
+        return _tela_conferencia(request, devolucao, conferencia)
 
     return redirect("conferencia", devolucao_id=devolucao.id)
 

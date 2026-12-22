@@ -45,7 +45,7 @@ Conferência {{ devolucao.codigo_processo }}
     {% elif conferencia.status == "EM_ANDAMENTO" %}
 
         {# O leitor de código de barras digita o EAN e aperta Enter. #}
-        <form method="post" action="{% url 'bipar_peca' devolucao.id %}" class="form-bipagem">
+        <form method="post" action="{% url 'bipar_peca' devolucao.id %}" class="form-bipagem" data-bipagem>
             {% csrf_token %}
             <div class="campo-curto">
                 <label for="ean">EAN</label>
@@ -63,6 +63,7 @@ Conferência {{ devolucao.codigo_processo }}
 </div>
 
 {% if conferencia %}
+<div data-bipagem-area="conferencia">
 
 <div class="card">
 
@@ -154,6 +155,7 @@ Conferência {{ devolucao.codigo_processo }}
 </div>
 {% endif %}
 
+</div>
 {% endif %}
 
 {% endblock %}

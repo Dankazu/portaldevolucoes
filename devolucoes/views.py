@@ -3,6 +3,7 @@ from functools import wraps
 
 from django.contrib import messages
 from django.db import IntegrityError, transaction
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -112,6 +113,14 @@ def somente_quem_trata_xml(view):
         return view(request, *args, **kwargs)
 
     return verificar
+
+
+def bipagem_por_tras(request):
+    """Bipada enviada pelo portal.js sem recarregar a página: a resposta é a
+    própria tela já atualizada, sem o redirecionamento (uma ida ao servidor
+    em vez de duas)."""
+
+    return request.headers.get("X-Bipagem") == "1"
 
 
 def solicitacao_editavel(request, solicitacao):
@@ -560,12 +569,17 @@ def adicionar_item_solicitacao(
                         f"Produto {produto.sku} adicionado."
                     )
 
-            return redirect(
-                "adicionar_item_solicitacao",
-                solicitacao_id=solicitacao.id
-            )
+            if not bipagem_por_tras(request):
 
-    itens = (
+                return redirect(
+                    "adicionar_item_solicitacao",
+                    solicitacao_id=solicitacao.id
+                )
+
+            form = ItemSolicitacaoForm()
+
+    # Uma consulta para a lista toda (antes eram duas por item, para as fotos).
+    itens = list(
         ItemSolicitacao.objects
         .filter(
             solicitacao=solicitacao
@@ -573,10 +587,13 @@ def adicionar_item_solicitacao(
         .select_related(
             "produto"
         )
+        .annotate(
+            total_fotos=Count("fotos")
+        )
         .order_by("-id")
     )
 
-    total_itens = itens.count()
+    total_itens = len(itens)
 
     total_quantidade = sum(
         item.quantidade

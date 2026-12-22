@@ -2,6 +2,8 @@ import io
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -1335,3 +1337,97 @@ class CorrecoesTestesDoDanTests(TestCase):
                 self.client.get(reverse(nome)),
                 'data-busca="Buscar loja pelo número ou nome"',
             )
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class BipagemRapidaTests(FluxoBase):
+    """Bipada por trás (portal.js): uma ida ao servidor, sem recarregar a
+    página, e um número fixo de consultas, qualquer que seja o tamanho da lista."""
+
+    POR_TRAS = {"HTTP_X_BIPAGEM": "1"}
+
+    def bipar_por_tras(self, solicitacao, produto):
+        return self.client.post(
+            reverse("adicionar_item_solicitacao", args=[solicitacao.id]),
+            {"ean": f"779924704728{produto}"}, **self.POR_TRAS,
+        )
+
+    def test_solicitacao_responde_a_tela_atualizada_sem_redirecionar(self):
+        solicitacao = self.abrir()
+        self.bipar_por_tras(solicitacao, 1)
+        resposta = self.bipar_por_tras(solicitacao, 1)
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "Produto 84263701 adicionado.")
+        self.assertContains(resposta, 'data-bipagem-area="itens"')
+        self.assertContains(resposta, "data-bipagem")
+        self.assertEqual(resposta.context["total_quantidade"], 2)
+        # O campo volta vazio para a próxima leitura.
+        self.assertFalse(resposta.context["form"].is_bound)
+
+    def test_solicitacao_sem_o_cabecalho_continua_redirecionando(self):
+        solicitacao = self.abrir()
+        resposta = self.bipar(solicitacao, 1)
+        self.assertEqual(resposta.status_code, 302)
+
+    def test_ean_nao_encontrado_por_tras_mostra_a_mensagem(self):
+        solicitacao = self.abrir()
+        resposta = self.client.post(
+            reverse("adicionar_item_solicitacao", args=[solicitacao.id]),
+            {"ean": "0000000000000"}, **self.POR_TRAS,
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "EAN não encontrado.")
+
+    def test_solicitacao_ja_enviada_redireciona_mesmo_por_tras(self):
+        solicitacao = self.em_analise()
+        resposta = self.bipar_por_tras(solicitacao, 1)
+        self.assertRedirects(resposta, reverse("visualizar_solicitacao", args=[solicitacao.id]))
+
+    def test_consultas_da_bipada_nao_crescem_com_a_lista(self):
+        from .models import FotoItemSolicitacao, ItemSolicitacao
+
+        solicitacao = self.abrir("LOGISTICA")
+        self.bipar(solicitacao, 1)
+        with CaptureQueriesContext(connection) as poucos:
+            self.bipar_por_tras(solicitacao, 1)
+
+        for i in range(4, 34):
+            produto = Produto.objects.create(sku=f"9{i:07d}", ean=f"78900000{i:05d}", familia="X")
+            item = ItemSolicitacao.objects.create(solicitacao=solicitacao, produto=produto)
+            FotoItemSolicitacao.objects.create(item_solicitacao=item, foto=foto())
+        with CaptureQueriesContext(connection) as muitos:
+            resposta = self.bipar_por_tras(solicitacao, 1)
+
+        self.assertEqual(len(muitos), len(poucos))
+        self.assertLessEqual(len(muitos), 10)
+        self.assertContains(resposta, "1\n                            foto(s)")
+
+    def test_conferencia_por_tras_responde_a_tela_atualizada(self):
+        devolucao = self.aprovada()
+        self.importar(devolucao, nota([("84263701", 2)], "91"))
+        self.client.post(reverse("iniciar_conferencia", args=[devolucao.id]))
+        url = reverse("bipar_peca", args=[devolucao.id])
+        self.client.post(url, {"ean": "7799247047281"}, **self.POR_TRAS)
+
+        with CaptureQueriesContext(connection) as consultas:
+            resposta = self.client.post(url, {"ean": "7799247047281"}, **self.POR_TRAS)
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "SKU 84263701: 2 peça(s) lida(s).")
+        self.assertContains(resposta, 'data-bipagem-area="conferencia"')
+        linha = {l["sku"]: l for l in resposta.context["linhas"]}["84263701"]
+        self.assertEqual((linha["recebida"], linha["resultado"]), (2, "OK"))
+        self.assertLessEqual(len(consultas), 16)
+
+    def test_conferencia_concluida_por_tras_volta_sem_o_formulario(self):
+        devolucao = self.aprovada()
+        self.importar(devolucao, nota([("84263701", 1)], "92"))
+        self.client.post(reverse("iniciar_conferencia", args=[devolucao.id]))
+        url = reverse("bipar_peca", args=[devolucao.id])
+        self.client.post(url, {"ean": "7799247047281"})
+        self.client.post(reverse("concluir_conferencia", args=[devolucao.id]))
+
+        resposta = self.client.post(url, {"ean": "7799247047281"}, **self.POR_TRAS)
+        self.assertContains(resposta, "Esta conferência já foi concluída.")
+        # Sem o formulário de bipagem, o portal.js recarrega a página.
+        self.assertNotContains(resposta, "data-bipagem>")

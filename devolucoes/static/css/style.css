@@ -1775,3 +1775,12 @@ dialog.confirmar::backdrop{
     color:#b42318;
     font-size:13px;
 }
+
+/* Bipagem sem recarregar: leituras ainda a caminho do servidor. */
+.bipagem-status{
+    flex-basis:100%;
+    margin:4px 0 0;
+    min-height:1.2em;
+    font-size:.85rem;
+    color:#6b6b6b;
+}

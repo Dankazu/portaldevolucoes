@@ -20,7 +20,7 @@
 
     </div>
 
-    <form method="post">
+    <form method="post" data-bipagem>
 
         {% csrf_token %}
 
@@ -51,7 +51,7 @@
 
 </div>
 
-<div class="card">
+<div class="card" data-bipagem-area="itens">
 
     <h2>
         Itens da Solicitação
@@ -98,10 +98,10 @@
 
                     <td class="centro">
 
-                        {% if item.fotos.count > 0 %}
+                        {% if item.total_fotos > 0 %}
 
                         <span class="texto-ok">
-                            {{ item.fotos.count }}
+                            {{ item.total_fotos }}
                             foto(s)
                         </span>
 
