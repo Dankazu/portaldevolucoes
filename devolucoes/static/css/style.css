@@ -1006,14 +1006,37 @@ input[type="file"]::file-selector-button:hover{
 }
 
 .login-marca{
+    position:relative;
+    overflow:hidden;
     display:flex;
     flex-direction:column;
     justify-content:space-between;
     padding:48px;
-    background:
-        linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0) 45%),
-        #e8343f url("../img/login-produtos.jpg") center/cover;
+    background:#e8343f;
+    background-position:center;
     color:var(--branco);
+}
+
+/* A foto fica numa camada própria para poder ter o zoom de entrada. */
+.login-marca::before,
+.login-marca::after{
+    content:"";
+    position:absolute;
+    inset:0;
+}
+
+.login-marca::before{
+    background:url("../img/login-produtos.jpg") center/cover;
+    background-position:inherit;
+}
+
+.login-marca::after{
+    background:linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0) 45%);
+}
+
+.login-marca > *{
+    position:relative;
+    z-index:1;
 }
 
 .login-logo{
@@ -1111,6 +1134,103 @@ input[type="file"]::file-selector-button:hover{
 .login-form input,
 .login-form button{
     font-family:inherit;
+}
+
+/* LOGIN: EFEITOS DE ENTRADA
+   Curtos (cerca de 1 segundo no total) e desligados para quem
+   pediu menos movimento no sistema. */
+
+@keyframes login-zoom{
+    from{ transform:scale(1.08); }
+    to{ transform:scale(1); }
+}
+
+@keyframes login-surgir{
+    from{ opacity:0; transform:translateY(14px); }
+    to{ opacity:1; transform:none; }
+}
+
+@keyframes login-deslizar{
+    from{ opacity:0; transform:translateX(-18px); }
+    to{ opacity:1; transform:none; }
+}
+
+@keyframes login-barra{
+    from{ transform:scaleX(0); }
+    to{ transform:scaleX(1); }
+}
+
+@keyframes login-tremer{
+    0%, 100%{ transform:none; }
+    25%{ transform:translateX(-6px); }
+    50%{ transform:translateX(5px); }
+    75%{ transform:translateX(-3px); }
+}
+
+@media (prefers-reduced-motion: no-preference){
+
+    .login-marca::before{
+        animation:login-zoom 1.6s cubic-bezier(.2,.7,.2,1) both;
+    }
+
+    .login-logo{
+        animation:login-surgir .7s .15s cubic-bezier(.2,.7,.2,1) both;
+    }
+
+    .login-marca p{
+        animation:login-deslizar .6s .45s cubic-bezier(.2,.7,.2,1) both;
+    }
+
+    .login-form > *{
+        animation:login-surgir .55s cubic-bezier(.2,.7,.2,1) both;
+    }
+
+    .login-form > :nth-child(2){ animation-delay:.20s; }
+    .login-form > :nth-child(3){ animation-delay:.26s; }
+    .login-form > :nth-child(4){ animation-delay:.32s; }
+    .login-form > :nth-child(5){ animation-delay:.38s; }
+    .login-form > :nth-child(6){ animation-delay:.44s; }
+    .login-form > :nth-child(7){ animation-delay:.50s; }
+    .login-form > :nth-child(8){ animation-delay:.56s; }
+    .login-form > :nth-child(9){ animation-delay:.62s; }
+    .login-form > :nth-child(10){ animation-delay:.68s; }
+    .login-form > :nth-child(11){ animation-delay:.74s; }
+
+    .login-form h1::after{
+        animation:login-barra .5s .55s cubic-bezier(.2,.7,.2,1) both;
+    }
+
+    .login-form .login-erro{
+        animation:login-surgir .4s both, login-tremer .4s .4s;
+    }
+
+    .login-enviar{
+        transition:transform .15s, opacity .2s;
+    }
+
+    .login-enviar:hover{
+        opacity:1;
+        transform:translateY(-1px);
+    }
+
+    .login-enviar:active{
+        transform:translateY(1px);
+    }
+}
+
+.login-form h1::after{
+    content:"";
+    display:block;
+    width:44px;
+    height:4px;
+    margin-top:10px;
+    border-radius:2px;
+    background:var(--rosa);
+    transform-origin:left;
+}
+
+.login-form input{
+    transition:border-color .2s, box-shadow .2s;
 }
 
 @media (max-width: 900px){
