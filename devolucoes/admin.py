@@ -470,11 +470,11 @@ class PerfilUsuarioInline(admin.StackedInline):
 
     can_delete = False
 
-    verbose_name = "Loja do usuário"
+    verbose_name = "Perfil e loja do usuário"
 
-    verbose_name_plural = "Loja do usuário"
+    verbose_name_plural = "Perfil e loja do usuário"
 
-    fields = ("loja",)
+    fields = ("papel", "loja")
 
     autocomplete_fields = ("loja",)
 
@@ -491,9 +491,16 @@ class UsuarioAdmin(UserAdmin):
 
     inlines = [PerfilUsuarioInline]
 
-    list_display = UserAdmin.list_display + ("loja_do_usuario",)
+    list_display = UserAdmin.list_display + ("perfil_do_usuario", "loja_do_usuario")
 
     list_select_related = ("perfil__loja",)
+
+    @admin.display(description="perfil", ordering="perfil__papel")
+    def perfil_do_usuario(self, usuario):
+        if usuario.is_superuser:
+            return "Administrador"
+        perfil = getattr(usuario, "perfil", None)
+        return perfil.get_papel_display() if perfil else "Loja"
 
     @admin.display(description="loja", ordering="perfil__loja__numero_loja")
     def loja_do_usuario(self, usuario):

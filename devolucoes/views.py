@@ -32,9 +32,11 @@ from .models import (
 
 from .acesso import (
     devolucoes_visiveis,
-    eh_administrador,
     loja_do_usuario,
+    pode_decidir,
+    sem_loja,
     solicitacoes_visiveis,
+    ve_todas_as_lojas,
 )
 
 from .services.importar_produtos import (
@@ -62,6 +64,26 @@ def somente_administrador(view):
             messages.error(
                 request,
                 "Somente administradores têm acesso a esta função."
+            )
+
+            return redirect("home")
+
+        return view(request, *args, **kwargs)
+
+    return verificar
+
+
+def somente_quem_decide(view):
+    """Aprovar e reprovar: administrador e Operador."""
+
+    @wraps(view)
+    def verificar(request, *args, **kwargs):
+
+        if not pode_decidir(request.user):
+
+            messages.error(
+                request,
+                "Somente o Operador ou o administrador aprova e reprova."
             )
 
             return redirect("home")
@@ -122,7 +144,7 @@ def gerar_codigo(tipo):
 def avisar_sem_loja(request):
     """Usuário de loja ainda sem loja ligada: avisa em vez de mostrar tudo."""
 
-    if not eh_administrador(request.user) and loja_do_usuario(request.user) is None:
+    if sem_loja(request.user):
 
         messages.warning(
             request,
@@ -416,7 +438,7 @@ def nova_solicitacao(request):
 
         loja = loja_do_usuario(request.user)
 
-        if loja is not None and not eh_administrador(request.user):
+        if loja is not None and not ve_todas_as_lojas(request.user):
             form.fields["loja"].initial = loja
 
     return render(
@@ -683,7 +705,7 @@ def minha_loja(request):
         "devolucoes/minha_loja.html",
         {
             "loja": loja_do_usuario(request.user),
-            "administrador": eh_administrador(request.user),
+            "administrador": ve_todas_as_lojas(request.user),
             "solicitacoes": solicitacoes,
             "devolucoes": devolucoes,
         }
@@ -742,7 +764,7 @@ def solicitacao_para_decisao(request, solicitacao_id):
 
 
 @require_POST
-@somente_administrador
+@somente_quem_decide
 def aprovar_solicitacao(
     request,
     solicitacao_id
@@ -829,7 +851,7 @@ def aprovar_solicitacao(
 
 
 @require_POST
-@somente_administrador
+@somente_quem_decide
 @transaction.atomic
 def reprovar_solicitacao(request, solicitacao_id):
 

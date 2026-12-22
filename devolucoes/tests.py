@@ -790,7 +790,7 @@ class VisaoDeLojaTests(TestCase):
     def test_vinculo_pelo_cadastro_de_usuario(self):
         self.client.force_login(self.admin)
         tela = self.client.get(reverse("admin:auth_user_change", args=[self.ana.id]))
-        self.assertContains(tela, "Loja do usuário")
+        self.assertContains(tela, "Perfil e loja do usuário")
         self.assertContains(self.client.get(reverse("admin:auth_user_changelist")), "Loja A")
 
 
@@ -968,3 +968,96 @@ class HistoricoETravasTests(FluxoBase):
                 codigo_processo=codigo, tipo="DEVLOG", loja=self.loja,
                 data_solicitacao="2026-12-22", criado_por=self.admin,
             )
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class PerfisTests(FluxoBase):
+    """Operador e Conferente veem todas as lojas; só Operador e
+    administrador aprovam e reprovam (alcance suposto, a confirmar)."""
+
+    def setUp(self):
+        super().setUp()
+        self.outra = Loja.objects.create(numero_loja="2", nome_loja="Loja 2")
+        self.operador = User.objects.create_user("oper", password="x")
+        self.conferente = User.objects.create_user("conf", password="x")
+        PerfilUsuario.objects.create(usuario=self.operador, papel="OPERADOR")
+        PerfilUsuario.objects.create(usuario=self.conferente, papel="CONFERENTE")
+
+    def solicitacao_da_outra_loja(self):
+        self.loja = self.outra
+        solicitacao = self.em_analise()
+        self.loja = Loja.objects.get(numero_loja="1")
+        return solicitacao
+
+    def test_operador_ve_todas_e_aprova(self):
+        solicitacao = self.solicitacao_da_outra_loja()
+        self.client.force_login(self.operador)
+        fila = self.client.get(reverse("solicitacoes_em_analise"))
+        self.assertContains(fila, solicitacao.codigo)
+        self.assertContains(fila, 'name="justificativa"')
+        self.acao("aprovar_solicitacao", solicitacao)
+        self.assertEqual(solicitacao.status, "APROVADA")
+        self.assertEqual(solicitacao.decidido_por, self.operador)
+
+    def test_operador_reprova_com_justificativa(self):
+        solicitacao = self.solicitacao_da_outra_loja()
+        self.client.force_login(self.operador)
+        self.acao("reprovar_solicitacao", solicitacao, justificativa="Sem defeito")
+        self.assertEqual(solicitacao.status, "REPROVADA")
+        self.assertEqual(solicitacao.decidido_por, self.operador)
+
+    def test_conferente_ve_todas_mas_nao_decide(self):
+        solicitacao = self.solicitacao_da_outra_loja()
+        self.client.force_login(self.conferente)
+        fila = self.client.get(reverse("solicitacoes_em_analise"))
+        self.assertContains(fila, solicitacao.codigo)
+        self.assertNotContains(fila, 'name="justificativa"')
+        self.assertNotContains(fila, "Aprovar")
+        detalhe = self.client.get(
+            reverse("visualizar_solicitacao", args=[solicitacao.id])
+        )
+        self.assertEqual(detalhe.status_code, 200)
+        self.assertNotContains(detalhe, "Aprovar")
+        for nome, dados in (
+            ("aprovar_solicitacao", {}),
+            ("reprovar_solicitacao", {"justificativa": "x"}),
+        ):
+            self.acao(nome, solicitacao, **dados)
+            self.assertEqual(solicitacao.status, "EM_ANALISE")
+
+    def test_conferente_valida_xml_e_divergencias_de_qualquer_loja(self):
+        self.loja = self.outra
+        devolucao = self.aprovada()
+        self.client.force_login(self.conferente)
+        self.assertContains(self.client.get(reverse("importar_xml")), devolucao.codigo_processo)
+        self.importar(devolucao, nota([("84263701", 2)], "55"))
+        self.assertTrue(ItemXMLOrigem.objects.filter(devolucao=devolucao).exists())
+        resposta = self.client.post(
+            reverse("validar_xml_devolucao", args=[devolucao.id]), follow=True
+        )
+        self.assertContains(resposta, "Validação concluída")
+        resposta = self.client.post(
+            reverse("analisar_divergencias"), {"devolucao": devolucao.id}
+        )
+        self.assertTrue(resposta.context["form"].is_valid())
+
+    def test_operador_e_conferente_nao_sao_avisados_por_falta_de_loja(self):
+        for usuario in (self.operador, self.conferente):
+            self.client.force_login(usuario)
+            tela = self.client.get(reverse("minha_loja"))
+            self.assertNotContains(tela, "não está ligado a uma loja")
+            self.assertContains(tela, "Todas as lojas")
+
+    def test_perfil_nao_libera_funcoes_de_administrador(self):
+        for usuario in (self.operador, self.conferente):
+            self.client.force_login(usuario)
+            for nome in ("importar_produtos", "nova_devolucao", "regras"):
+                self.assertRedirects(self.client.get(reverse(nome)), reverse("home"))
+
+    def test_perfil_no_cadastro_de_usuario(self):
+        self.client.force_login(self.admin)
+        lista = self.client.get(reverse("admin:auth_user_changelist"))
+        self.assertContains(lista, "Operador")
+        self.assertContains(lista, "Conferente")
+        tela = self.client.get(reverse("admin:auth_user_change", args=[self.operador.id]))
+        self.assertContains(tela, 'name="perfil-0-papel"')

@@ -33,8 +33,31 @@ class Loja(models.Model):
 
 
 class PerfilUsuario(models.Model):
-    """Liga o usuário à loja dele: quem não é administrador só vê
-    e abre as solicitações e devoluções dessa loja."""
+    """Perfil de acesso do usuário.
+
+    - Loja: só vê e abre as solicitações e devoluções da sua loja.
+    - Operador: vê todas as lojas, trata e aprova/reprova solicitações.
+    - Conferente: vê todas as lojas, confere mercadoria, XML e
+      divergências, mas não aprova.
+    O administrador (superusuário) continua podendo tudo.
+    """
+
+    LOJA = "LOJA"
+    OPERADOR = "OPERADOR"
+    CONFERENTE = "CONFERENTE"
+
+    PAPEIS = [
+        (LOJA, "Loja"),
+        (OPERADOR, "Operador"),
+        (CONFERENTE, "Conferente"),
+    ]
+
+    papel = models.CharField(
+        max_length=20,
+        choices=PAPEIS,
+        default=LOJA,
+        verbose_name="perfil"
+    )
 
     usuario = models.OneToOneField(
         User,
@@ -57,6 +80,8 @@ class PerfilUsuario(models.Model):
         verbose_name_plural = "Perfis dos usuários"
 
     def __str__(self):
+        if self.papel != self.LOJA:
+            return f"{self.usuario} - {self.get_papel_display()}"
         return f"{self.usuario} - {self.loja or 'sem loja'}"
 
 

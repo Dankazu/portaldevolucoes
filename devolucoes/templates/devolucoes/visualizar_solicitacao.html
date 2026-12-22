@@ -7,7 +7,7 @@
 
 {% block content %}
 
-{% if solicitacao.status == "EM_ANALISE" and user.is_superuser %}<a class="voltar" href="{% url 'solicitacoes_em_analise' %}">← Solicitações em análise</a>{% else %}<a class="voltar" href="/">← Início</a>{% endif %}
+{% if solicitacao.status == "EM_ANALISE" and pode_decidir %}<a class="voltar" href="{% url 'solicitacoes_em_analise' %}">← Solicitações em análise</a>{% else %}<a class="voltar" href="/">← Início</a>{% endif %}
 
 <div class="card">
 
@@ -163,7 +163,7 @@
 
 {% endif %}
 
-{% if user.is_superuser and solicitacao.status == 'EM_ANALISE' %}
+{% if pode_decidir and solicitacao.status == 'EM_ANALISE' %}
 
 <div class="card">
 

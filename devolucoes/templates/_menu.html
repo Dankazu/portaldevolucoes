@@ -65,7 +65,7 @@
             {% if request.path == '/loja/' %}aria-current="page"{% endif %}
         >
             <svg class="menu-icone" aria-hidden="true"><use href="#i-devolucao"></use></svg>
-            <span class="menu-texto">{% if user.is_superuser %}Todas as lojas{% else %}Minha loja{% endif %}</span>
+            <span class="menu-texto">{% if ve_todas_as_lojas %}Todas as lojas{% else %}Minha loja{% endif %}</span>
         </a>
 
         {% if user.is_superuser %}
