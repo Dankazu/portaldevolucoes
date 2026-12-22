@@ -3,6 +3,7 @@ import io
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
+from django.db.models import Sum
 from django.test.utils import CaptureQueriesContext
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -196,10 +197,10 @@ class FluxoBase(TestCase):
         self.acao("aprovar_solicitacao", solicitacao)
         return solicitacao.devolucoes_geradas.get()
 
-    def importar(self, devolucao, *arquivos):
+    def importar(self, devolucao, *arquivos, **dados):
         return self.client.post(
             reverse("importar_xml_devolucao", args=[devolucao.id]),
-            {"arquivos_xml": list(arquivos)}, follow=True,
+            {"arquivos_xml": list(arquivos), **dados}, follow=True,
         )
 
 
@@ -348,12 +349,21 @@ class FluxoTests(FluxoBase):
             [("APROVADO", False), ("DIVERGENTE", True), ("DIVERGENTE", True)],
         )
 
-        # Trocar o XML invalida a comparação anterior.
-        self.importar(devolucao, nota([("84263701", 2)], "12"))
-        self.assertFalse(devolucao.divergencia_set.exists())
+        # Já com nota, um novo XML exige escolher o modo: sem ele, nada muda.
+        resposta = self.importar(devolucao, nota([("84263701", 2)], "12"))
+        self.assertContains(resposta, "Escolha se o XML")
+        self.assertEqual(devolucao.divergencia_set.count(), 4)
+
+        # Substituir troca as notas e recalcula a comparação na hora.
+        resposta = self.importar(
+            devolucao, nota([("84263701", 2)], "12"),
+            modo="SUBSTITUICAO", justificativa="Nota refeita pela loja",
+        )
+        self.assertContains(resposta, "Validação recalculada")
         self.assertEqual(
-            set(devolucao.itemdevolucao_set.values_list(
-                "status_validacao", flat=True)), {"PENDENTE"},
+            list(devolucao.divergencia_set.order_by("sku").values_list("sku", "status")),
+            [("84263701", "OK"), ("84263702", "NAO_ENCONTRADO_NO_XML"),
+             ("84263703", "NAO_ENCONTRADO_NO_XML")],
         )
 
     def test_xml_ruim_mantem_o_anterior(self):
@@ -956,7 +966,10 @@ class HistoricoETravasTests(FluxoBase):
         self.assertFalse(ItemXMLOrigem.objects.filter(devolucao=segunda).exists())
 
         # Na própria devolução a nota pode ser reenviada (substitui).
-        self.importar(primeira, nota([("84263701", 3)], "77"))
+        self.importar(
+            primeira, nota([("84263701", 3)], "77"),
+            modo="SUBSTITUICAO", justificativa="Quantidade corrigida",
+        )
         self.assertEqual(
             ItemXMLOrigem.objects.get(devolucao=primeira).quantidade, 3
         )
@@ -1784,3 +1797,186 @@ class DivergenciasTresViasTests(ConferenciaBase):
             ):
                 with self.subTest(usuario=usuario.username, url=url):
                     self.assertEqual(self.client.get(url).status_code, 302)
+
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class NovaCargaDeXMLTests(ConferenciaBase):
+    """Depois da primeira nota: complementar (soma) ou substituir (troca,
+    com a antiga guardada), com justificativa, quem e quando, e tudo
+    recalculado na hora, inclusive a conferência já concluída."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.operador)
+
+    def fiscal(self):
+        from .models import ItemXMLOrigem
+        return dict(
+            ItemXMLOrigem.objects.filter(devolucao=self.devolucao)
+            .values_list("sku").annotate(total=Sum("quantidade"))
+        )
+
+    def concluir_no_cd(self):
+        # Bipou o solicitado inteiro: SKU1 x2, SKU2 x2, SKU3 x3 (SKU3 fora do XML).
+        self.client.force_login(self.conferente)
+        self.iniciar()
+        self.bipar_cd("7799247047281", 2)
+        self.bipar_cd("7799247047282", 2)
+        self.bipar_cd("7799247047283", 3)
+        self.client.post(self.url("concluir_conferencia"))
+        self.client.force_login(self.operador)
+        from .models import ConferenciaFisica
+        return ConferenciaFisica.objects.get(devolucao=self.devolucao)
+
+    def test_primeira_carga_fica_no_historico_com_o_xml(self):
+        from .models import ImportacaoXML
+        carga = ImportacaoXML.objects.get(devolucao=self.devolucao)
+        self.assertEqual(carga.modo, "INICIAL")
+        self.assertEqual(carga.importado_por, self.admin)
+        self.assertEqual(carga.pecas_depois, 4)
+        nota_guardada = carga.notas.get()
+        self.assertIn("<nNF>90</nNF>", nota_guardada.conteudo)
+        baixar = self.client.get(reverse("baixar_nota_xml", args=[nota_guardada.id]))
+        self.assertEqual(baixar.status_code, 200)
+        self.assertIn(b"<nNF>90</nNF>", baixar.content)
+        self.assertIn("attachment", baixar["Content-Disposition"])
+
+    def test_exige_modo_e_justificativa(self):
+        tela = self.client.get(reverse("importar_xml_devolucao", args=[self.devolucao.id]))
+        self.assertContains(tela, "Nota complementar")
+        self.assertContains(tela, "Substituir nota")
+        self.assertContains(tela, "Notas atuais desta devolução")
+        self.assertContains(
+            self.importar(self.devolucao, nota([("84263703", 3)], "91")), "Escolha se o XML"
+        )
+        self.assertContains(
+            self.importar(self.devolucao, nota([("84263703", 3)], "91"), modo="COMPLEMENTAR",
+                          justificativa="   "),
+            "Escreva a justificativa",
+        )
+        self.assertEqual(self.fiscal(), {"84263701": 2, "84263702": 2})
+        self.assertEqual(self.devolucao.importacoes_xml.count(), 1)
+
+    def test_complementar_soma_ao_fiscal(self):
+        resposta = self.importar(
+            self.devolucao, nota([("84263703", 3), ("84263701", 1)], "91"),
+            modo="COMPLEMENTAR", justificativa="Faltou o SKU3 na primeira nota",
+        )
+        self.assertContains(resposta, "Nota complementar somada ao fiscal")
+        self.assertContains(resposta, "4 → 8 peças")
+        self.assertEqual(self.fiscal(), {"84263701": 3, "84263702": 2, "84263703": 3})
+        carga = self.devolucao.importacoes_xml.first()
+        self.assertEqual(
+            (carga.modo, carga.importado_por, carga.pecas_antes, carga.pecas_depois),
+            ("COMPLEMENTAR", self.operador, 4, 8),
+        )
+        self.assertContains(resposta, "Histórico do XML")
+        self.assertContains(resposta, "Faltou o SKU3 na primeira nota")
+
+    def test_complementar_recusa_nota_que_ja_esta(self):
+        resposta = self.importar(
+            self.devolucao, nota([("84263701", 9)], "90"),
+            modo="COMPLEMENTAR", justificativa="x",
+        )
+        self.assertContains(resposta, "use Substituir nota")
+        self.assertEqual(self.fiscal(), {"84263701": 2, "84263702": 2})
+
+    def test_substituir_guarda_a_nota_antiga(self):
+        from .models import NotaXML
+        resposta = self.importar(
+            self.devolucao, nota([("84263701", 2), ("84263702", 2), ("84263703", 3)], "92"),
+            modo="SUBSTITUICAO", justificativa="Nota cancelada e reemitida",
+        )
+        self.assertContains(resposta, "a anterior ficou no histórico")
+        self.assertEqual(self.fiscal(), {"84263701": 2, "84263702": 2, "84263703": 3})
+        antiga = NotaXML.objects.get(devolucao=self.devolucao, numero_nf="90")
+        self.assertFalse(antiga.ativa)
+        self.assertEqual(antiga.substituida_por.justificativa, "Nota cancelada e reemitida")
+        self.assertIn("<nNF>90</nNF>", antiga.conteudo)
+        self.assertEqual(
+            self.client.get(reverse("baixar_nota_xml", args=[antiga.id])).status_code, 200
+        )
+        self.assertContains(resposta, "Saiu: NF 90")
+        self.assertContains(resposta, "substituída")
+
+    def test_substituir_nota_de_antes_do_historico(self):
+        from .models import ImportacaoXML, NotaXML
+        # Carga feita antes do histórico existir: sem registro guardado.
+        NotaXML.objects.filter(devolucao=self.devolucao).delete()
+        ImportacaoXML.objects.filter(devolucao=self.devolucao).delete()
+        self.importar(
+            self.devolucao, nota([("84263701", 5)], "93"),
+            modo="SUBSTITUICAO", justificativa="Troca",
+        )
+        antiga = NotaXML.objects.get(devolucao=self.devolucao, numero_nf="90")
+        self.assertEqual(antiga.conteudo, "")
+        self.assertEqual(antiga.pecas, 4)
+        self.assertEqual(
+            sorted((item["sku"], item["quantidade"]) for item in antiga.itens),
+            [("84263701", 2), ("84263702", 2)],
+        )
+        resposta = self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
+        self.assertContains(resposta, "carga anterior ao histórico")
+        self.assertEqual(
+            self.client.get(reverse("baixar_nota_xml", args=[antiga.id])).status_code, 404
+        )
+
+    def test_recalcula_a_conferencia_concluida_sem_rebipar(self):
+        conferencia = self.concluir_no_cd()
+        self.assertEqual(conferencia.resultado, "DIVERGENTE")  # SKU3 veio sem nota
+        pecas = conferencia.itens.filter(quantidade_recebida__gt=0).count()
+
+        resposta = self.importar(
+            self.devolucao, nota([("84263703", 3)], "91"),
+            modo="COMPLEMENTAR", justificativa="Nota do SKU3",
+        )
+        self.assertContains(resposta, "sem refazer a bipagem")
+        conferencia.refresh_from_db()
+        self.assertEqual(conferencia.status, "CONCLUIDA")
+        self.assertEqual(conferencia.resultado, "OK")
+        self.assertEqual(conferencia.itens.filter(quantidade_recebida__gt=0).count(), pecas)
+        self.assertEqual(
+            set(conferencia.itens.values_list("resultado", flat=True)), {"OK"}
+        )
+
+        detalhe = self.client.get(reverse("divergencias_devolucao", args=[self.devolucao.id]))
+        self.assertEqual(detalhe.context["analise"]["situacao"], "OK")
+
+        # Substituir por uma nota menor volta a divergir, também na hora.
+        self.importar(
+            self.devolucao, nota([("84263701", 2), ("84263702", 2), ("84263703", 1)], "94"),
+            modo="SUBSTITUICAO", justificativa="Nota reemitida",
+        )
+        conferencia.refresh_from_db()
+        self.assertEqual(conferencia.resultado, "DIVERGENTE")
+        detalhe = self.client.get(reverse("divergencias_devolucao", args=[self.devolucao.id]))
+        linhas = {l["sku"]: l for l in detalhe.context["analise"]["linhas"]}
+        self.assertEqual(
+            (linhas["84263703"]["solicitado"], linhas["84263703"]["fiscal"], linhas["84263703"]["fisico"]),
+            (3, 1, 3),
+        )
+
+    def test_conferente_nao_ve_historico_nem_baixa(self):
+        from .models import NotaXML
+        self.importar(
+            self.devolucao, nota([("84263703", 3)], "91"),
+            modo="COMPLEMENTAR", justificativa="Nota do SKU3",
+        )
+        self.client.force_login(self.conferente)
+        tela = self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
+        self.assertNotContains(tela, "Histórico do XML")
+        nota_guardada = NotaXML.objects.filter(devolucao=self.devolucao).first()
+        self.assertEqual(
+            self.client.get(reverse("baixar_nota_xml", args=[nota_guardada.id])).status_code, 302
+        )
+
+    def test_devolucao_com_historico_pode_ser_apagada(self):
+        self.importar(
+            self.devolucao, nota([("84263701", 2)], "95"),
+            modo="SUBSTITUICAO", justificativa="Troca",
+        )
+        from .models import ConferenciaFisica, NotaXML
+        ConferenciaFisica.objects.filter(devolucao=self.devolucao).delete()
+        self.devolucao.delete()
+        self.assertFalse(NotaXML.objects.exists())

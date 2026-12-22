@@ -32,6 +32,12 @@ urlpatterns = [
     ),
 
     path(
+        "devolucoes/notas-xml/<int:nota_id>/baixar/",
+        views.baixar_nota_xml,
+        name="baixar_nota_xml"
+    ),
+
+    path(
         "devolucoes/divergencias/<int:devolucao_id>/",
         views.divergencias_devolucao,
         name="divergencias_devolucao"

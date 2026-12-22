@@ -4,7 +4,8 @@ from functools import wraps
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -24,6 +25,7 @@ from .models import (
     Loja,
     ItemDevolucao,
     ItemXMLOrigem,
+    NotaXML,
     Divergencia,
     SolicitacaoDevolucao,
     Produto,
@@ -144,11 +146,36 @@ def solicitacao_editavel(request, solicitacao):
 
 def mensagem_xml(request, resultado):
 
-    messages.success(
-        request,
-        f"XML processado. Notas: {resultado['notas']} | "
-        f"Itens: {resultado['itens']}"
-    )
+    modo = {
+        "COMPLEMENTAR": "Nota complementar somada ao fiscal",
+        "SUBSTITUICAO": "Nota substituída (a anterior ficou no histórico)",
+    }.get(resultado.get("modo"), "XML processado")
+
+    texto = f"{modo}. Notas: {resultado['notas']} | Itens: {resultado['itens']}"
+
+    if resultado.get("modo") in ("COMPLEMENTAR", "SUBSTITUICAO"):
+        texto += f" | Fiscal: {resultado['pecas_antes']} → {resultado['pecas_depois']} peças"
+
+    messages.success(request, texto)
+
+    validacao = resultado.get("validacao")
+
+    if validacao:
+        messages.info(
+            request,
+            f"Validação recalculada. Corretos: {validacao['ok']} | "
+            f"Divergentes: {validacao['divergente']} | "
+            f"Ausentes no XML: {validacao['nao_encontrado']} | "
+            f"Somente no XML: {validacao['apenas_xml']}"
+        )
+
+    if resultado.get("conferencia"):
+        messages.info(
+            request,
+            "Resultado da conferência no CD recalculado com o novo fiscal, "
+            "sem refazer a bipagem: "
+            + ("OK." if resultado["conferencia"] == "OK" else "divergente.")
+        )
 
     if resultado["repetidas"]:
 
@@ -277,7 +304,10 @@ def importar_xml(request):
 
             resultado = importar_xmls(
                 devolucao,
-                request.FILES.getlist("arquivos_xml")
+                request.FILES.getlist("arquivos_xml"),
+                request.user,
+                modo=form.cleaned_data.get("modo"),
+                justificativa=form.cleaned_data.get("justificativa"),
             )
 
         except XMLInvalido as erro:
@@ -1130,9 +1160,33 @@ def visualizar_devolucao(
         {
             "devolucao": devolucao,
             "itens": itens,
-            "xmls": xmls
+            "xmls": xmls,
+            "importacoes_xml": (
+                devolucao.importacoes_xml
+                .select_related("importado_por")
+                .prefetch_related("notas", "notas_substituidas")
+            ),
         }
     )
+
+
+@somente_quem_trata_xml
+def baixar_nota_xml(request, nota_id):
+    """O XML guardado no histórico, como chegou (inclusive o substituído)."""
+
+    nota = get_object_or_404(
+        NotaXML.objects.filter(devolucao__in=devolucoes_visiveis(request.user)),
+        id=nota_id,
+    )
+
+    if not nota.conteudo:
+        raise Http404("Esta nota foi carregada antes do histórico: só os itens lidos foram guardados.")
+
+    nome = (nota.arquivo or f"NF-{nota.numero_nf or nota.id}.xml").replace('"', "")
+
+    resposta = HttpResponse(nota.conteudo, content_type="application/xml; charset=utf-8")
+    resposta["Content-Disposition"] = f'attachment; filename="{nome}"'
+    return resposta
 
 @somente_quem_trata_xml
 def importar_xml_devolucao(
@@ -1145,9 +1199,17 @@ def importar_xml_devolucao(
         id=devolucao_id
     )
 
+    xmls_atuais = list(
+        ItemXMLOrigem.objects.filter(devolucao=devolucao)
+        .values("numero_nf", "arquivo_xml", "chave_nota")
+        .annotate(pecas=Sum("quantidade"))
+        .order_by("numero_nf")
+    )
+
     form = ImportarXMLDevolucaoForm(
         request.POST or None,
-        request.FILES or None
+        request.FILES or None,
+        tem_xml=bool(xmls_atuais),
     )
 
     if request.method == "POST" and form.is_valid():
@@ -1156,7 +1218,10 @@ def importar_xml_devolucao(
 
             resultado = importar_xmls(
                 devolucao,
-                request.FILES.getlist("arquivos_xml")
+                request.FILES.getlist("arquivos_xml"),
+                request.user,
+                modo=form.cleaned_data.get("modo"),
+                justificativa=form.cleaned_data.get("justificativa"),
             )
 
         except XMLInvalido as erro:
@@ -1177,7 +1242,8 @@ def importar_xml_devolucao(
         "devolucoes/importar_xml_devolucao.html",
         {
             "devolucao": devolucao,
-            "form": form
+            "form": form,
+            "xmls_atuais": xmls_atuais,
         }
     )
 

@@ -17,6 +17,8 @@ from .models import (
     Loja,
     Produto,
     Devolucao,
+    ImportacaoXML,
+    NotaXML,
     ItemDevolucao,
     ItemXMLOrigem,
     Divergencia,
@@ -265,6 +267,32 @@ class ProdutoAdmin(PadraoAdmin):
     )
 
 
+class SomenteLeituraInline(admin.TabularInline):
+    """Histórico: só para consulta, nunca editado nem apagado aqui."""
+
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+class ImportacaoXMLInline(SomenteLeituraInline):
+    model = ImportacaoXML
+    fields = ("importado_em", "importado_por", "modo", "pecas_antes", "pecas_depois", "justificativa")
+    readonly_fields = fields
+
+
+class NotaXMLInline(SomenteLeituraInline):
+    model = NotaXML
+    fk_name = "devolucao"
+    fields = ("numero_nf", "arquivo", "chave_nota", "pecas", "importacao", "substituida_por")
+    readonly_fields = fields
+
+
 @admin.register(Devolucao)
 class DevolucaoAdmin(PadraoAdmin):
 
@@ -296,7 +324,9 @@ class DevolucaoAdmin(PadraoAdmin):
     )
 
     inlines = [
-        ItemDevolucaoInline
+        ItemDevolucaoInline,
+        ImportacaoXMLInline,
+        NotaXMLInline,
     ]
 
 

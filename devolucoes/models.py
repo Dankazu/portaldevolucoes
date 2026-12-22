@@ -1182,3 +1182,108 @@ class AjusteConferencia(models.Model):
 
     def __str__(self):
         return f"{self.volume} {self.sku or self.ean}: {self.quantidade_anterior} → {self.quantidade_nova}"
+
+
+class ImportacaoXML(models.Model):
+    """Histórico das cargas de XML de uma devolução: quem, quando, como e
+    por quê. Depois da primeira carga, o Operador escolhe entre somar uma
+    nota complementar ou substituir as notas, sempre com justificativa."""
+
+    INICIAL = "INICIAL"
+    COMPLEMENTAR = "COMPLEMENTAR"
+    SUBSTITUICAO = "SUBSTITUICAO"
+
+    MODOS = [
+        (INICIAL, "Primeira carga"),
+        (COMPLEMENTAR, "Nota complementar"),
+        (SUBSTITUICAO, "Substituição de nota"),
+    ]
+
+    devolucao = models.ForeignKey(
+        Devolucao,
+        on_delete=models.CASCADE,
+        related_name="importacoes_xml",
+        verbose_name="devolução"
+    )
+
+    modo = models.CharField(max_length=20, choices=MODOS, verbose_name="modo")
+
+    justificativa = models.TextField(blank=True, default="", verbose_name="justificativa")
+
+    importado_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="importacoes_xml",
+        verbose_name="importado por"
+    )
+
+    importado_em = models.DateTimeField(auto_now_add=True, verbose_name="importado em")
+
+    pecas_antes = models.PositiveIntegerField(default=0, verbose_name="peças no fiscal antes")
+
+    pecas_depois = models.PositiveIntegerField(default=0, verbose_name="peças no fiscal depois")
+
+    class Meta:
+        verbose_name = "Importação de XML"
+        verbose_name_plural = "Importações de XML"
+        ordering = ["-importado_em", "-id"]
+
+    def __str__(self):
+        return f"{self.devolucao} · {self.get_modo_display()} · {self.importado_em:%d/%m/%Y %H:%M}"
+
+
+class NotaXML(models.Model):
+    """Cada nota (arquivo XML) que entrou numa devolução, guardada como
+    chegou. Uma nota substituída sai do fiscal, mas fica aqui para sempre,
+    marcada com a importação que a substituiu."""
+
+    devolucao = models.ForeignKey(
+        Devolucao,
+        on_delete=models.CASCADE,
+        related_name="notas_xml",
+        verbose_name="devolução"
+    )
+
+    # Vazia nas notas carregadas antes do histórico existir: elas são
+    # guardadas (só os itens lidos) quando forem substituídas.
+    importacao = models.ForeignKey(
+        ImportacaoXML,
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="notas",
+        verbose_name="importação"
+    )
+
+    chave_nota = models.CharField(max_length=64, db_index=True, verbose_name="chave da nota")
+
+    numero_nf = models.CharField(max_length=50, blank=True, default="", verbose_name="número da NF")
+
+    arquivo = models.CharField(max_length=255, blank=True, default="", verbose_name="arquivo")
+
+    conteudo = models.TextField(blank=True, default="", verbose_name="conteúdo do XML")
+
+    itens = models.JSONField(default=list, verbose_name="itens lidos")
+
+    pecas = models.PositiveIntegerField(default=0, verbose_name="peças")
+
+    substituida_por = models.ForeignKey(
+        ImportacaoXML,
+        on_delete=models.RESTRICT,
+        null=True,
+        blank=True,
+        related_name="notas_substituidas",
+        verbose_name="substituída por"
+    )
+
+    class Meta:
+        verbose_name = "Nota XML guardada"
+        verbose_name_plural = "Notas XML guardadas"
+        ordering = ["id"]
+
+    @property
+    def ativa(self):
+        return self.substituida_por_id is None
+
+    def __str__(self):
+        return f"NF {self.numero_nf or '?'} ({self.arquivo or self.chave_nota[:12]})"

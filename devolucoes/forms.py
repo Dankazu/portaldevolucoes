@@ -64,7 +64,35 @@ class MultipleFileField(forms.FileField):
         return [data]
 
 
-class ImportarXMLForm(PorUsuarioMixin, forms.Form):
+class NovaCargaXMLMixin:
+    """Quando a devolução já tem nota: complementar ou substituir, com
+    justificativa. Obrigatórios só nesse caso (o serviço confere)."""
+
+    def _campos_de_nova_carga(self):
+        from .models import ImportacaoXML
+
+        self.fields["modo"] = forms.ChoiceField(
+            label="Esta devolução já tem nota. O novo XML é:",
+            choices=[
+                (ImportacaoXML.COMPLEMENTAR, "Nota complementar (soma ao fiscal que já existe)"),
+                (ImportacaoXML.SUBSTITUICAO, "Substituir nota (troca as notas atuais; as antigas ficam guardadas no histórico)"),
+            ],
+            widget=forms.RadioSelect,
+            required=False,
+        )
+        self.fields["justificativa"] = forms.CharField(
+            label="Justificativa",
+            widget=forms.Textarea(attrs={"rows": 3, "maxlength": 2000}),
+            required=False,
+        )
+
+
+class ImportarXMLForm(NovaCargaXMLMixin, PorUsuarioMixin, forms.Form):
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._campos_de_nova_carga()
+        self.fields["modo"].label = "Se a devolução já tiver nota, o novo XML é:"
 
     devolucao = forms.ModelChoiceField(
         queryset=Devolucao.objects.none(),
@@ -75,11 +103,16 @@ class ImportarXMLForm(PorUsuarioMixin, forms.Form):
         label="XMLs de Origem"
     )
 
-class ImportarXMLDevolucaoForm(forms.Form):
+class ImportarXMLDevolucaoForm(NovaCargaXMLMixin, forms.Form):
 
     arquivos_xml = MultipleFileField(
         label="XMLs de Origem"
     )
+
+    def __init__(self, *args, tem_xml=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if tem_xml:
+            self._campos_de_nova_carga()
 
 class AnaliseDivergenciaForm(PorUsuarioMixin, forms.Form):
 

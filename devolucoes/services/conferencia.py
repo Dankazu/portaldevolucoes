@@ -563,6 +563,27 @@ def concluir(conferencia, usuario):
     return conferencia
 
 
+def recalcular_apos_xml(devolucao):
+    """O fiscal mudou (nota complementar ou substituída): refaz o resultado
+    de uma conferência já concluída com o que foi bipado, sem refazer a
+    bipagem. Em andamento, a comparação já é ao vivo. Devolve o novo
+    resultado, ou None se não havia conferência concluída."""
+
+    conferencia = ConferenciaFisica.objects.filter(
+        devolucao=devolucao, status="CONCLUIDA"
+    ).first()
+
+    if conferencia is None:
+        return None
+
+    conferencia = _travar(conferencia, aberta=False)
+    linhas = _gravar_resultados(conferencia)
+    conferencia.resultado = "DIVERGENTE" if resumo(linhas)["divergente"] else "OK"
+    conferencia.save(update_fields=["resultado"])
+
+    return conferencia.resultado
+
+
 def linhas_da_conferencia(conferencia):
     """Em andamento: comparação ao vivo. Concluída: o que foi gravado ao
     concluir (não muda se o XML for trocado depois)."""

@@ -29,7 +29,21 @@ Importar XML
 
         {% csrf_token %}
 
+        {% if xmls_atuais %}
+        <div class="aviso-nova-carga">
+            <p><strong>Notas atuais desta devolução:</strong></p>
+            <ul>
+                {% for nota in xmls_atuais %}
+                <li>NF {{ nota.numero_nf|default:"-" }} · {{ nota.arquivo_xml|default:"-" }}{% if not recebimento_cego %} · {{ nota.pecas }} peça{{ nota.pecas|pluralize }}{% endif %}</li>
+                {% endfor %}
+            </ul>
+            <p>Nota complementar soma ao fiscal. Substituir nota troca todas as notas acima pelas novas; as antigas ficam guardadas no histórico. Nos dois casos a validação e o resultado da conferência no CD são recalculados, sem refazer a bipagem.</p>
+        </div>
+        {% endif %}
+
+        <div class="nova-carga-xml">
         {{ form.as_p }}
+        </div>
 
         <div class="acoes">
 
