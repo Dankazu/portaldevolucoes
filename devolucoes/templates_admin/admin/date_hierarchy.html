@@ -1,5 +1,6 @@
 {% load i18n %}
-{% if show %}
+{# Só aparece depois de escolher uma data (o filtro "Criado em" já faz a escolha). #}
+{% if show and back %}
 <nav class="toplinks" aria-labelledby="date-hierarchy-label">
 <span id="date-hierarchy-label">Período ({{ field_name }}):</span>
 {% block date-hierarchy-toplinks %}

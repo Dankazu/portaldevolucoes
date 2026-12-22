@@ -137,7 +137,6 @@ class SolicitacaoDevolucaoAdmin(PadraoAdmin):
         ItemSolicitacaoInline
     ]
 
-    date_hierarchy = "criado_em"
 
 
 @admin.register(Produto)
@@ -201,7 +200,6 @@ class DevolucaoAdmin(PadraoAdmin):
         ItemDevolucaoInline
     ]
 
-    date_hierarchy = "criado_em"
 
 
 @admin.register(ItemDevolucao)
@@ -256,7 +254,6 @@ class ItemXMLOrigemAdmin(PadraoAdmin):
         "data_importacao",
     )
 
-    date_hierarchy = "data_importacao"
 
 
 @admin.register(Divergencia)
@@ -283,7 +280,6 @@ class DivergenciaAdmin(PadraoAdmin):
         "devolucao__codigo_processo",
     )
 
-    date_hierarchy = "criado_em"
 
 
 @admin.register(DemandaAprovacao)
@@ -311,7 +307,6 @@ class DemandaAprovacaoAdmin(PadraoAdmin):
         "-data_criacao",
     )
 
-    date_hierarchy = "data_criacao"
 
 
 @admin.register(ItemSolicitacao)
@@ -361,7 +356,6 @@ class FotoItemSolicitacaoAdmin(PadraoAdmin):
         "criado_em",
     )
 
-    date_hierarchy = "criado_em"
 
 
 # Aparência da Administração: o menu lateral do portal substitui a lista

@@ -36,5 +36,17 @@
 {% block extrabody %}
 {{ block.super }}
 {% if has_permission %}{% include '_menu.html' %}{% endif %}
+<script>
+    // Celular: botão "Filtros" abre e fecha a lista de filtros.
+    (function () {
+        const botao = document.querySelector(".filtros-botao");
+        if (!botao) return;
+        botao.addEventListener("click", function () {
+            const caixa = document.getElementById("changelist-filter");
+            const aberto = caixa.classList.toggle("aberto");
+            botao.setAttribute("aria-expanded", aberto ? "true" : "false");
+        });
+    })();
+</script>
 
 {% endblock extrabody %}

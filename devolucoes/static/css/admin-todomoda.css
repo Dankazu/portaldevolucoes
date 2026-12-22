@@ -777,3 +777,96 @@ ul.errorlist li{
         margin:0 0 0 auto;
     }
 }
+
+/* LISTAS: busca primeiro, depois os filtros. */
+#changelist .changelist-form-container > #toolbar{
+    margin-bottom:12px;
+}
+
+.filtros-botao{
+    display:none;
+}
+
+.filtros-lista{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px;
+}
+
+#changelist-filter a.filtros-limpar{
+    display:inline-block;
+    margin-left:4px;
+    color:#6b6b6b;
+    font-size:13px;
+    text-decoration:underline;
+    text-underline-offset:3px;
+}
+
+#changelist-filter a.filtros-limpar:hover{
+    color:#000;
+}
+
+/* Celular: filtros recolhidos num botão "Filtros". */
+@media (max-width: 767px){
+    #changelist-filter .filtros-botao{
+        display:inline-flex;
+        align-items:center;
+        gap:8px;
+        height:40px;
+        padding:0 16px;
+        border:1px solid #000;
+        border-radius:6px;
+        background:#fff;
+        color:#000;
+        font:inherit;
+        font-size:13px;
+        font-weight:600;
+        cursor:pointer;
+    }
+
+    #changelist-filter .filtros-botao::before{
+        content:"";
+        width:14px;
+        height:10px;
+        background:
+            linear-gradient(currentColor,currentColor) 0 0/14px 1.6px no-repeat,
+            linear-gradient(currentColor,currentColor) 2px 4px/10px 1.6px no-repeat,
+            linear-gradient(currentColor,currentColor) 4px 8px/6px 1.6px no-repeat;
+    }
+
+    #changelist-filter .filtros-botao[aria-expanded="true"]{
+        background:#000;
+        color:#fff;
+    }
+
+    .filtros-contador{
+        padding:1px 8px;
+        border-radius:999px;
+        background:#ff276d;
+        color:#fff;
+        font-size:11px;
+    }
+
+    #changelist-filter .filtros-lista{
+        display:none;
+        width:100%;
+        margin-top:10px;
+    }
+
+    #changelist-filter.aberto .filtros-lista{
+        display:flex;
+    }
+}
+
+/* A tabela larga rola dentro do quadro, sem esticar a página. */
+#changelist .changelist-form-container > div,
+#changelist .changelist-form-container > #toolbar{
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+}
+
+#changelist .results{
+    overflow-x:auto;
+}
