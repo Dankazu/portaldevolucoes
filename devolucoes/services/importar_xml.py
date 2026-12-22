@@ -107,12 +107,28 @@ def importar_xmls(devolucao, arquivos):
         raise XMLInvalido("Selecione ao menos um XML.")
 
     registros = [
-        ItemXMLOrigem(devolucao=devolucao, **item)
-        for itens in notas.values()
+        ItemXMLOrigem(devolucao=devolucao, chave_nota=chave, **item)
+        for chave, itens in notas.items()
         for item in itens
     ]
 
     with transaction.atomic():
+
+        # A mesma nota não pode servir a duas devoluções diferentes.
+        em_uso = (
+            ItemXMLOrigem.objects
+            .filter(chave_nota__in=list(notas))
+            .exclude(devolucao=devolucao)
+            .select_related("devolucao")
+            .order_by("numero_nf")
+            .first()
+        )
+
+        if em_uso is not None:
+            raise XMLInvalido(
+                f"A NF {em_uso.numero_nf} ({em_uso.arquivo_xml}) já está "
+                f"na devolução {em_uso.devolucao.codigo_processo}."
+            )
 
         ItemXMLOrigem.objects.filter(devolucao=devolucao).delete()
         ItemXMLOrigem.objects.bulk_create(registros)

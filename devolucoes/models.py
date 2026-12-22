@@ -210,6 +210,15 @@ class Devolucao(models.Model):
             "-criado_em"
         ]
 
+        constraints = [
+            # Uma solicitação aprovada gera uma única devolução.
+            models.UniqueConstraint(
+                fields=["solicitacao_origem"],
+                condition=models.Q(solicitacao_origem__isnull=False),
+                name="uma_devolucao_por_solicitacao",
+            ),
+        ]
+
     def __str__(self):
 
         return self.codigo_processo
@@ -362,6 +371,16 @@ class ItemXMLOrigem(models.Model):
     data_importacao = models.DateTimeField(
         auto_now_add=True,
         verbose_name="data de importação"
+    )
+
+    # Chave de acesso da NF-e (atributo Id de infNFe) ou, sem ela, o hash
+    # do arquivo. Impede que a mesma nota entre em duas devoluções.
+    chave_nota = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        db_index=True,
+        verbose_name="chave da nota"
     )
 
     class Meta:
@@ -553,6 +572,28 @@ class SolicitacaoDevolucao(models.Model):
     criado_em = models.DateTimeField(
         auto_now_add=True,
         verbose_name="criado em"
+    )
+
+    # Histórico da decisão (aprovação ou reprovação).
+    decidido_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="solicitacoes_decididas",
+        verbose_name="decidido por"
+    )
+
+    decidido_em = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="decidido em"
+    )
+
+    justificativa_reprovacao = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="justificativa da reprovação"
     )
 
     class Meta:

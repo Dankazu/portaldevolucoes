@@ -1706,3 +1706,22 @@ dialog.confirmar::backdrop{
     gap:10px;
     color:var(--preto);
 }
+
+/* Justificativa da reprovação: acima dos botões, largura total. */
+.campo-justificativa{
+    display:block;
+    width:100%;
+    box-sizing:border-box;
+    margin:12px 0;
+    padding:10px 12px;
+    border:1px solid #c9c9c9;
+    border-radius:6px;
+    font:inherit;
+    font-size:14px;
+    resize:vertical;
+}
+
+.campo-justificativa:focus{
+    outline:none;
+    border-color:#000;
+}

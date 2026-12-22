@@ -201,7 +201,16 @@ class SolicitacaoDevolucaoAdmin(PadraoAdmin):
         "loja",
         "motivo",
         "status",
-        "criado_em"
+        "criado_em",
+        "decidido_por",
+        "decidido_em"
+    )
+
+    # O histórico da decisão vem da aprovação/reprovação, não de edição.
+    readonly_fields = (
+        "decidido_por",
+        "decidido_em",
+        "justificativa_reprovacao"
     )
 
     list_filter = (

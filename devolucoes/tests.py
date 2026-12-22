@@ -148,7 +148,7 @@ def nota(itens, numero="10", nome=None, chave=None):
 
 
 @override_settings(STORAGES=STORAGES_TESTE)
-class FluxoTests(TestCase):
+class FluxoBase(TestCase):
 
     def setUp(self):
         self.admin = User.objects.create_superuser("chefe", password="x")
@@ -175,8 +175,8 @@ class FluxoTests(TestCase):
             )
         return resposta
 
-    def acao(self, nome, objeto):
-        resposta = self.client.post(reverse(nome, args=[objeto.id]))
+    def acao(self, nome, objeto, **dados):
+        resposta = self.client.post(reverse(nome, args=[objeto.id]), dados)
         objeto.refresh_from_db()
         return resposta
 
@@ -199,6 +199,10 @@ class FluxoTests(TestCase):
             reverse("importar_xml_devolucao", args=[devolucao.id]),
             {"arquivos_xml": list(arquivos)}, follow=True,
         )
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class FluxoTests(FluxoBase):
 
     def test_foto_obrigatoria_por_motivo(self):
         for motivo, exige, tipo in (
@@ -238,7 +242,9 @@ class FluxoTests(TestCase):
         self.assertEqual(aberta.status, "ABERTA")
 
         reprovada = self.em_analise()
-        resposta = self.acao("reprovar_solicitacao", reprovada)
+        resposta = self.acao(
+            "reprovar_solicitacao", reprovada, justificativa="Fora do prazo"
+        )
         self.assertRedirects(resposta, reverse("solicitacoes_em_analise"))
         self.acao("aprovar_solicitacao", reprovada)
         self.assertEqual(reprovada.status, "REPROVADA")
@@ -254,7 +260,9 @@ class FluxoTests(TestCase):
             reverse("solicitacoes_em_analise"),
             reverse("visualizar_solicitacao", args=[solicitacao.id]),
         ):
-            self.assertNotContains(self.client.get(url), "Reprovar")
+            tela = self.client.get(url)
+            self.assertNotContains(tela, "Reprovar")
+            self.assertNotContains(tela, 'name="justificativa"')
 
     def test_link_nao_altera_dados(self):
         solicitacao = self.em_analise()
@@ -873,3 +881,90 @@ class CorrecoesTests(TestCase):
         tela = self.client.get(reverse("minha_loja"))
         self.assertContains(tela, "Nenhuma solicitação")
         self.assertContains(tela, "não está ligado a uma loja")
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class HistoricoETravasTests(FluxoBase):
+    """Quem decidiu e quando, justificativa da reprovação e as travas
+    de nota em duas devoluções e de devolução duplicada."""
+
+    def test_aprovacao_registra_quem_e_quando(self):
+        solicitacao = self.em_analise()
+        self.acao("aprovar_solicitacao", solicitacao)
+        self.assertEqual(solicitacao.status, "APROVADA")
+        self.assertEqual(solicitacao.decidido_por, self.admin)
+        self.assertIsNotNone(solicitacao.decidido_em)
+        tela = self.client.get(reverse("visualizar_solicitacao", args=[solicitacao.id]))
+        self.assertContains(tela, "Aprovada por")
+        self.assertContains(tela, "chefe")
+
+    def test_reprovacao_exige_justificativa(self):
+        solicitacao = self.em_analise()
+        for vazio in ("", "   "):
+            self.acao("reprovar_solicitacao", solicitacao, justificativa=vazio)
+            self.assertEqual(solicitacao.status, "EM_ANALISE")
+            self.assertIsNone(solicitacao.decidido_em)
+
+        resposta = self.acao(
+            "reprovar_solicitacao", solicitacao,
+            justificativa="Produto sem defeito", voltar="detalhe",
+        )
+        self.assertRedirects(resposta, reverse("solicitacoes_em_analise"))
+        self.assertEqual(solicitacao.status, "REPROVADA")
+        self.assertEqual(solicitacao.decidido_por, self.admin)
+        self.assertEqual(solicitacao.justificativa_reprovacao, "Produto sem defeito")
+        tela = self.client.get(reverse("visualizar_solicitacao", args=[solicitacao.id]))
+        self.assertContains(tela, "Produto sem defeito")
+
+    def test_reprovacao_sem_justificativa_volta_para_o_detalhe(self):
+        solicitacao = self.em_analise()
+        resposta = self.acao(
+            "reprovar_solicitacao", solicitacao, justificativa="", voltar="detalhe"
+        )
+        self.assertRedirects(
+            resposta, reverse("visualizar_solicitacao", args=[solicitacao.id])
+        )
+
+    def test_campo_de_justificativa_nas_telas(self):
+        solicitacao = self.em_analise()
+        for url in (
+            reverse("solicitacoes_em_analise"),
+            reverse("visualizar_solicitacao", args=[solicitacao.id]),
+        ):
+            self.assertContains(self.client.get(url), 'name="justificativa"')
+
+    def test_mesma_nota_nao_vai_para_duas_devolucoes(self):
+        primeira = self.aprovada()
+        segunda = self.aprovada()
+        self.importar(primeira, nota([("84263701", 2)], "77"))
+        self.assertTrue(ItemXMLOrigem.objects.filter(devolucao=primeira).exists())
+
+        # Mesmo arquivo com outro nome: continua sendo a mesma nota.
+        resposta = self.importar(
+            segunda, nota([("84263701", 2)], "77", nome="copia.xml")
+        )
+        self.assertContains(resposta, primeira.codigo_processo)
+        self.assertFalse(ItemXMLOrigem.objects.filter(devolucao=segunda).exists())
+
+        # Na própria devolução a nota pode ser reenviada (substitui).
+        self.importar(primeira, nota([("84263701", 3)], "77"))
+        self.assertEqual(
+            ItemXMLOrigem.objects.get(devolucao=primeira).quantidade, 3
+        )
+
+    def test_banco_nao_aceita_duas_devolucoes_da_mesma_solicitacao(self):
+        from django.db import IntegrityError, transaction
+
+        devolucao = self.aprovada()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Devolucao.objects.create(
+                codigo_processo="DEVENX-9999", tipo="DEVENX", loja=self.loja,
+                data_solicitacao="2026-12-22", criado_por=self.admin,
+                solicitacao_origem=devolucao.solicitacao_origem,
+            )
+        # Devoluções manuais (sem solicitação) continuam livres.
+        for codigo in ("DEVLOG-8001", "DEVLOG-8002"):
+            Devolucao.objects.create(
+                codigo_processo=codigo, tipo="DEVLOG", loja=self.loja,
+                data_solicitacao="2026-12-22", criado_por=self.admin,
+            )

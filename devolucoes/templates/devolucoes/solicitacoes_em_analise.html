@@ -50,6 +50,19 @@ Solicitações em Análise
 
     </p>
 
+   {% if user.is_superuser %}
+   <textarea
+       class="campo-justificativa"
+       name="justificativa"
+       form="reprovar-{{ solicitacao.id }}"
+       rows="2"
+       maxlength="2000"
+       required
+       placeholder="Justificativa da reprovação (obrigatória para reprovar)"
+       aria-label="Justificativa da reprovação"
+   ></textarea>
+   {% endif %}
+
    <div class="acoes acoes-rodape">
 
     <a
@@ -79,10 +92,12 @@ Solicitações em Análise
 
     <form
         method="post"
+        id="reprovar-{{ solicitacao.id }}"
         action="{% url 'reprovar_solicitacao' solicitacao.id %}" data-confirmar="Reprovar a solicitação {{ solicitacao.codigo }}? A loja não poderá seguir com esta devolução." data-confirmar-botao="Reprovar"
     >
 
         {% csrf_token %}
+
 
         <button
             type="submit"

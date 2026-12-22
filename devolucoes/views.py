@@ -4,6 +4,7 @@ from functools import wraps
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import (
@@ -800,6 +801,8 @@ def aprovar_solicitacao(
             ])
 
             solicitacao.status = "APROVADA"
+            solicitacao.decidido_por = request.user
+            solicitacao.decidido_em = timezone.now()
 
             solicitacao.save()
 
@@ -830,6 +833,24 @@ def aprovar_solicitacao(
 @transaction.atomic
 def reprovar_solicitacao(request, solicitacao_id):
 
+    justificativa = request.POST.get("justificativa", "").strip()
+
+    if not justificativa:
+
+        messages.error(
+            request,
+            "Informe a justificativa da reprovação."
+        )
+
+        if request.POST.get("voltar") == "detalhe":
+
+            return redirect(
+                "visualizar_solicitacao",
+                solicitacao_id=solicitacao_id
+            )
+
+        return redirect("solicitacoes_em_analise")
+
     solicitacao = solicitacao_para_decisao(
         request,
         solicitacao_id
@@ -838,6 +859,9 @@ def reprovar_solicitacao(request, solicitacao_id):
     if solicitacao is not None:
 
         solicitacao.status = "REPROVADA"
+        solicitacao.decidido_por = request.user
+        solicitacao.decidido_em = timezone.now()
+        solicitacao.justificativa_reprovacao = justificativa[:2000]
 
         solicitacao.save()
 

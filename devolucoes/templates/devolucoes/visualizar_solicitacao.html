@@ -143,9 +143,40 @@
 
 </div>
 
+{% if solicitacao.decidido_em %}
+
+<div class="card">
+
+    <h2>Decisão</h2>
+
+    <p>
+        {{ solicitacao.get_status_display }} por
+        <strong>{{ solicitacao.decidido_por.get_full_name|default:solicitacao.decidido_por.username }}</strong>
+        em {{ solicitacao.decidido_em|date:"d/m/Y H:i" }}.
+    </p>
+
+    {% if solicitacao.justificativa_reprovacao %}
+    <p>Justificativa: {{ solicitacao.justificativa_reprovacao|linebreaksbr }}</p>
+    {% endif %}
+
+</div>
+
+{% endif %}
+
 {% if user.is_superuser and solicitacao.status == 'EM_ANALISE' %}
 
 <div class="card">
+
+    <textarea
+        class="campo-justificativa"
+        name="justificativa"
+        form="reprovar-{{ solicitacao.id }}"
+        rows="2"
+        maxlength="2000"
+        required
+        placeholder="Justificativa da reprovação (obrigatória para reprovar)"
+        aria-label="Justificativa da reprovação"
+    ></textarea>
 
     <div class="acoes">
 
@@ -167,10 +198,13 @@
 
         <form
             method="post"
-            action="{% url 'reprovar_solicitacao' solicitacao.id %}" data-confirmar="Reprovar a solicitação {{ solicitacao.codigo }}? A loja não poderá seguir com esta devolução." data-confirmar-botao="Reprovar"
+            id="reprovar-{{ solicitacao.id }}"
+        action="{% url 'reprovar_solicitacao' solicitacao.id %}" data-confirmar="Reprovar a solicitação {{ solicitacao.codigo }}? A loja não poderá seguir com esta devolução." data-confirmar-botao="Reprovar"
         >
 
             {% csrf_token %}
+            <input type="hidden" name="voltar" value="detalhe">
+
 
             <button
                 type="submit"
