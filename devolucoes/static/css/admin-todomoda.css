@@ -210,3 +210,30 @@ textarea:focus{
 .login #content{
     padding:24px;
 }
+
+/* Espaço para o menu lateral do portal (menu.css). */
+body:has(#sidebar) div.breadcrumbs,
+body:has(#sidebar) #main,
+body:has(#sidebar) #footer{
+    margin-left:72px;
+}
+
+@media (hover: none) and (min-width: 901px){
+    body:has(#sidebar) div.breadcrumbs,
+    body:has(#sidebar) #main,
+    body:has(#sidebar) #footer{
+        margin-left:264px;
+    }
+}
+
+@media (max-width: 900px){
+    body:has(#sidebar) div.breadcrumbs,
+    body:has(#sidebar) #main,
+    body:has(#sidebar) #footer{
+        margin-left:0;
+    }
+
+    body:has(#sidebar) #header{
+        padding-right:70px;
+    }
+}

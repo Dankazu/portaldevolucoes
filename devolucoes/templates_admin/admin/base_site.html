@@ -5,6 +5,7 @@
 
 {% block extrastyle %}
 {{ block.super }}
+<link rel="stylesheet" href="{% static 'css/menu.css' %}">
 <link rel="stylesheet" href="{% static 'css/admin-todomoda.css' %}">
 {% endblock %}
 
@@ -23,3 +24,9 @@
 {% endblock %}
 
 {% block nav-global %}{% endblock %}
+
+{# Mesmo menu lateral do portal, em todas as telas do admin (só para quem entrou). #}
+{% block extrabody %}
+{{ block.super }}
+{% if has_permission %}{% include '_menu.html' %}{% endif %}
+{% endblock extrabody %}

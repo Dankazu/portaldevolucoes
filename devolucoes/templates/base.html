@@ -25,36 +25,17 @@
         href="{% static 'css/style.css' %}"
     >
 
+    <link
+        rel="stylesheet"
+        href="{% static 'css/menu.css' %}"
+    >
+
     {% include '_compartilhar.html' %}
 
 </head>
 
 <body>
 
-    {# Ícones de linha do menu (desenho no estilo Lucide). #}
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-        <symbol id="i-home" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></g></symbol>
-        <symbol id="i-nova" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/><path d="M12 11v6M9 14h6"/></g></symbol>
-        <symbol id="i-analise" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h4"/></g></symbol>
-        <symbol id="i-importar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v3h16v-3"/></g></symbol>
-        <symbol id="i-divergencia" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4"/><path d="M12 17h.01"/></g></symbol>
-        <symbol id="i-aprovacao" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></g></symbol>
-        <symbol id="i-produto" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1.5"/></g></symbol>
-        <symbol id="i-devolucao" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></g></symbol>
-        <symbol id="i-admin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></g></symbol>
-        <symbol id="i-regras" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h13v4H6a2 2 0 0 1-2-2Z"/><path d="M9 7h6M9 11h4"/></g></symbol>
-    </svg>
-
-    <button
-        class="menu-toggle"
-        type="button"
-        aria-label="Abrir ou fechar menu"
-        aria-controls="sidebar"
-        aria-expanded="false"
-        onclick="toggleMenu()"
-    >
-        ☰
-    </button>
 
     <header class="header">
 
@@ -101,111 +82,7 @@
 
     </header>
 
-    <aside
-        id="sidebar"
-        class="sidebar"
-        aria-label="Menu"
-    >
-
-        <nav class="menu">
-
-        <a
-            href="/"
-            class="menu-item"
-            {% if request.path == '/' %}aria-current="page"{% endif %}
-        >
-            <svg class="menu-icone" aria-hidden="true"><use href="#i-home"></use></svg>
-            <span class="menu-texto">Home</span>
-        </a>
-
-        <a
-            href="/solicitacoes/nova/"
-            class="menu-item"
-            {% if request.path == '/solicitacoes/nova/' %}aria-current="page"{% endif %}
-        >
-            <svg class="menu-icone" aria-hidden="true"><use href="#i-nova"></use></svg>
-            <span class="menu-texto">Nova Solicitação</span>
-        </a>
-
-        <a
-            href="/solicitacoes/analise/"
-            class="menu-item"
-            {% if request.path == '/solicitacoes/analise/' %}aria-current="page"{% endif %}
-        >
-            <svg class="menu-icone" aria-hidden="true"><use href="#i-analise"></use></svg>
-            <span class="menu-texto">Solicitações em Análise</span>
-        </a>
-
-        <a
-            href="/produtos/importar/"
-            class="menu-item"
-            {% if request.path == '/produtos/importar/' %}aria-current="page"{% endif %}
-        >
-            <svg class="menu-icone" aria-hidden="true"><use href="#i-importar"></use></svg>
-            <span class="menu-texto">Importar Produtos</span>
-        </a>
-
-        <a
-            href="/devolucoes/divergencias/"
-            class="menu-item"
-            {% if request.path == '/devolucoes/divergencias/' %}aria-current="page"{% endif %}
-        >
-            <svg class="menu-icone" aria-hidden="true"><use href="#i-divergencia"></use></svg>
-            <span class="menu-texto">Divergências</span>
-        </a>
-
-        <span class="menu-grupo">Cadastros</span>
-
-        <a
-            href="/admin/devolucoes/demandaaprovacao/"
-            class="menu-item"
-        >
-            <svg class="menu-icone" aria-hidden="true"><use href="#i-aprovacao"></use></svg>
-            <span class="menu-texto">Aprovações</span>
-        </a>
-
-        <a
-            href="/admin/devolucoes/produto/"
-            class="menu-item"
-        >
-            <svg class="menu-icone" aria-hidden="true"><use href="#i-produto"></use></svg>
-            <span class="menu-texto">Produtos</span>
-        </a>
-
-        <a
-            href="/admin/devolucoes/devolucao/"
-            class="menu-item"
-        >
-            <svg class="menu-icone" aria-hidden="true"><use href="#i-devolucao"></use></svg>
-            <span class="menu-texto">Devoluções</span>
-        </a>
-
-        <a
-            href="/admin/"
-            class="menu-item"
-        >
-            <svg class="menu-icone" aria-hidden="true"><use href="#i-admin"></use></svg>
-            <span class="menu-texto">Administração</span>
-        </a>
-
-        {% if user.is_superuser %}
-
-        <span class="menu-grupo">Validação</span>
-
-        <a
-            href="{% url 'regras' %}"
-            class="menu-item"
-            {% if '/regras/' in request.path %}aria-current="page"{% endif %}
-        >
-            <svg class="menu-icone" aria-hidden="true"><use href="#i-regras"></use></svg>
-            <span class="menu-texto">Regras de Negócio</span>
-        </a>
-
-        {% endif %}
-
-        </nav>
-
-    </aside>
+    {% include '_menu.html' %}
 
     <main class="main-content">
 
@@ -228,16 +105,6 @@
 
     </main>
 
-    <script>
-        function toggleMenu() {
-            const aberto = document
-                .getElementById("sidebar")
-                .classList.toggle("open");
-            document
-                .querySelector(".menu-toggle")
-                .setAttribute("aria-expanded", aberto);
-        }
-    </script>
 
 </body>
 

@@ -132,130 +132,9 @@ a{
     color:#cfcfcf;
 }
 
-/* MENU
-   Computador: barra estreita só com ícones; ao passar o mouse
-   ela abre por cima do conteúdo e fecha quando o mouse sai.
-   Celular: abre e fecha pelo botão ☰. */
-
-.sidebar{
-    position:fixed;
-    top:64px;
-    left:0;
-    bottom:0;
-    width:264px;
-    overflow-x:hidden;
-    overflow-y:auto;
-    background:var(--branco);
-    border-right:1px solid var(--borda);
-    padding:12px 0;
-    z-index:900;
-}
-
-.menu{
-    display:flex;
-    flex-direction:column;
-    gap:2px;
-    padding:0 12px;
-}
-
-.menu-item{
-    display:flex;
-    align-items:center;
-    gap:14px;
-    height:44px;
-    padding:0 12px;
-    border-radius:var(--raio);
-    color:var(--texto);
-    text-decoration:none;
-    font-size:14px;
-    white-space:nowrap;
-    position:relative;
-    transition:background .2s, color .2s;
-}
-
-.menu-icone{
-    flex-shrink:0;
-    width:22px;
-    height:22px;
-}
-
-.menu-texto{
-    overflow:hidden;
-    text-overflow:ellipsis;
-    transition:opacity .2s;
-}
-
-.menu-item:hover{
-    background:var(--fundo);
-    color:var(--preto);
-}
-
-.menu-item[aria-current="page"]{
-    background:var(--preto);
-    color:var(--branco);
-    font-weight:600;
-}
-
-.menu-item[aria-current="page"]::before{
-    content:"";
-    position:absolute;
-    left:-12px;
-    top:8px;
-    bottom:8px;
-    width:3px;
-    border-radius:0 3px 3px 0;
-    background:var(--rosa);
-}
-
-.menu-grupo{
-    display:block;
-    margin:14px 12px 6px;
-    padding-top:12px;
-    border-top:1px solid var(--borda);
-    font-size:11px;
-    font-weight:600;
-    letter-spacing:.06em;
-    text-transform:uppercase;
-    color:var(--suave);
-    white-space:nowrap;
-    transition:color .2s;
-}
+/* O menu lateral fica em menu.css (usado também no /admin/). */
 
 @media (min-width: 901px) and (hover: hover){
-
-    .sidebar{
-        width:72px;
-        transition:width .25s ease, box-shadow .25s ease;
-    }
-
-    .sidebar:hover,
-    .sidebar:focus-within{
-        width:272px;
-        box-shadow:12px 0 32px rgba(0,0,0,.12);
-    }
-
-    .sidebar .menu-texto{
-        opacity:0;
-    }
-
-    .sidebar .menu-grupo{
-        color:transparent;
-    }
-
-    .sidebar:hover .menu-texto,
-    .sidebar:focus-within .menu-texto{
-        opacity:1;
-    }
-
-    .sidebar:hover .menu-grupo,
-    .sidebar:focus-within .menu-grupo{
-        color:var(--suave);
-    }
-
-    .sidebar:hover .menu-texto,
-    .sidebar:focus-within .menu-texto{
-        transition-delay:.08s;
-    }
 
     body .main-content{
         margin-left:72px;
@@ -755,34 +634,7 @@ input[type="file"]::file-selector-button:hover{
    RESPONSIVIDADE
 ========================== */
 
-.menu-toggle{
-    display:none;
-    position:fixed;
-    top:11px;
-    right:16px;
-    z-index:2000;
-    background:var(--preto);
-    color:var(--branco);
-    border:1px solid #555;
-    border-radius:var(--raio);
-    width:42px;
-    height:42px;
-    cursor:pointer;
-    font-size:20px;
-}
-
 @media (max-width: 900px){
-
-    .sidebar{
-        transform:translateX(-100%);
-        transition:transform .3s;
-        z-index:1500;
-        box-shadow:0 10px 30px rgba(0,0,0,.15);
-    }
-
-    .sidebar.open{
-        transform:translateX(0);
-    }
 
     .main-content{
         margin-left:0;
@@ -791,12 +643,6 @@ input[type="file"]::file-selector-button:hover{
 
     .header-container{
         padding:0 70px 0 16px;
-    }
-
-    .menu-toggle{
-        display:flex;
-        align-items:center;
-        justify-content:center;
     }
 
     .cards{
