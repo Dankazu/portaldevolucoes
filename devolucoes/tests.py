@@ -1294,7 +1294,9 @@ class ConferenciaFisicaTests(ConferenciaBase):
     def test_atalhos_para_o_conferente(self):
         self.assertContains(self.client.get(reverse("home")), 'href="/conferencia/"')
         tela = self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
-        self.assertContains(tela, "Conferir no CD")
+        self.assertContains(tela, "Conferir no CD", count=1)
+        html = tela.content.decode()
+        self.assertGreater(html.index("Conferir no CD"), html.index("XMLs Importados"))
 
 
 @override_settings(STORAGES=STORAGES_TESTE)

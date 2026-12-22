@@ -52,8 +52,6 @@
             {% endif %}
             {% if pode_ver_conferencia %}<a href="{% url 'conferencia' devolucao.id %}">Abrir</a>{% endif %}
         </p>
-        {% elif pode_conferir_fisico and xmls %}
-        <p><a class="btn" href="{% url 'conferencia' devolucao.id %}">Conferir no CD</a></p>
         {% endif %}
 
     </div>
@@ -323,6 +321,15 @@
 
         {% endwith %}
 
+    </div>
+    {% endif %}
+
+    {% if pode_conferir_fisico and xmls and not devolucao.conferencia %}
+    <!-- PRÓXIMO PASSO, DEPOIS DO XML -->
+    <div class="card">
+        <h2>Conferência no CD</h2>
+        <p>O XML já foi carregado. O próximo passo é conferir as peças no CD.</p>
+        <p><a class="btn" href="{% url 'conferencia' devolucao.id %}">Conferir no CD</a></p>
     </div>
     {% endif %}
 
