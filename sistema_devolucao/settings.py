@@ -277,7 +277,8 @@ FINANCEIRO_AVISO_PARA = [
     email.strip()
     for email in os.environ.get(
         'FINANCEIRO_AVISO_PARA',
-        'kaelle.santos@bsg.global,aline.rego.ext@bsg.global,ludymila.lopes@bsg.global',
+        'kaelle.santos@bsg.global,aline.rego.ext@bsg.global,ludymila.lopes@bsg.global,'
+        'danillo.rego.ext@bsg.global',
     ).split(',')
     if email.strip()
 ]
