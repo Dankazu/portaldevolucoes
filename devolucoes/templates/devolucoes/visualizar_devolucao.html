@@ -41,6 +41,21 @@
         </p>
         {% endif %}
 
+        {% if devolucao.conferencia %}
+        <p>
+            <strong>Conferência física:</strong>
+            {% if devolucao.conferencia.status == "CONCLUIDA" %}
+            {% selo_status devolucao.conferencia.resultado devolucao.conferencia.get_resultado_display %}
+            em {{ devolucao.conferencia.concluida_em|date:"d/m/Y" }}
+            {% else %}
+            {% selo_status devolucao.conferencia.status devolucao.conferencia.get_status_display %}
+            {% endif %}
+            {% if pode_conferir_fisico %}<a href="{% url 'conferencia' devolucao.id %}">Abrir</a>{% endif %}
+        </p>
+        {% elif pode_conferir_fisico and xmls %}
+        <p><a class="btn" href="{% url 'conferencia' devolucao.id %}">Conferir no CD</a></p>
+        {% endif %}
+
     </div>
 
     <!-- ITENS DA DEVOLUÇÃO -->

@@ -10,6 +10,8 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 
 from .models import (
+    ConferenciaFisica,
+    ItemConferencia,
     PerfilUsuario,
     Loja,
     Produto,
@@ -506,3 +508,58 @@ class UsuarioAdmin(UserAdmin):
     def loja_do_usuario(self, usuario):
         perfil = getattr(usuario, "perfil", None)
         return perfil.loja if perfil and perfil.loja else "-"
+
+
+class ItemConferenciaInline(admin.TabularInline):
+
+    model = ItemConferencia
+
+    extra = 0
+
+    can_delete = False
+
+    readonly_fields = (
+        "sku",
+        "ean",
+        "quantidade_recebida",
+        "quantidade_faturada",
+        "resultado",
+    )
+
+
+@admin.register(ConferenciaFisica)
+class ConferenciaFisicaAdmin(PadraoAdmin):
+    """Consulta das conferências; quem bipa é o Conferente, no portal."""
+
+    list_display = (
+        "devolucao",
+        "status",
+        "resultado",
+        "conferente",
+        "iniciada_em",
+        "concluida_em",
+    )
+
+    list_filter = (
+        "status",
+        "resultado",
+        "iniciada_em",
+    )
+
+    search_fields = (
+        "devolucao__codigo_processo",
+        "devolucao__loja__numero_loja",
+        "devolucao__loja__nome_loja",
+    )
+
+    readonly_fields = (
+        "devolucao",
+        "conferente",
+        "status",
+        "resultado",
+        "iniciada_em",
+        "concluida_em",
+        "concluida_por",
+    )
+
+    inlines = [ItemConferenciaInline]

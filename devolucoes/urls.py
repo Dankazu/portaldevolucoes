@@ -2,7 +2,7 @@ from django.urls import path
 from django.conf import settings
 from django.conf.urls.static import static
 
-from . import views, views_regras
+from . import views, views_conferencia, views_regras
 
 
 urlpatterns = [
@@ -113,6 +113,42 @@ urlpatterns = [
         "devolucoes/<int:devolucao_id>/validar-xml/",
         views.validar_xml_devolucao,
         name="validar_xml_devolucao"
+    ),
+
+    path(
+        "conferencia/",
+        views_conferencia.lista_conferencia,
+        name="lista_conferencia"
+    ),
+
+    path(
+        "conferencia/<int:devolucao_id>/",
+        views_conferencia.conferencia,
+        name="conferencia"
+    ),
+
+    path(
+        "conferencia/<int:devolucao_id>/iniciar/",
+        views_conferencia.iniciar_conferencia,
+        name="iniciar_conferencia"
+    ),
+
+    path(
+        "conferencia/<int:devolucao_id>/bipar/",
+        views_conferencia.bipar_peca,
+        name="bipar_peca"
+    ),
+
+    path(
+        "conferencia/<int:devolucao_id>/item/<int:item_id>/remover/",
+        views_conferencia.remover_peca_conferencia,
+        name="remover_peca_conferencia"
+    ),
+
+    path(
+        "conferencia/<int:devolucao_id>/concluir/",
+        views_conferencia.concluir_conferencia,
+        name="concluir_conferencia"
     ),
 
     path(

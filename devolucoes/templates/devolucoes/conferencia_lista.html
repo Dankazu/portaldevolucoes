@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% load portal %}
+
+{% block title %}
+Conferência física
+{% endblock %}
+
+{% block content %}
+
+<div class="page-title">
+
+    <h1>Conferência física</h1>
+
+    <p>Devoluções com XML importado. Abra uma para bipar as peças recebidas no CD.</p>
+
+</div>
+
+<div class="card">
+
+    {% if devolucoes %}
+    <div class="tabela-rolagem">
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>Devolução</th>
+                <th>Loja</th>
+                <th>Status da devolução</th>
+                <th>Conferência</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for devolucao in devolucoes %}
+            <tr>
+                <td><a href="{% url 'conferencia' devolucao.id %}">{{ devolucao.codigo_processo }}</a></td>
+                <td>{{ devolucao.loja }}</td>
+                <td>{% selo_status devolucao.status devolucao.get_status_display %}</td>
+                <td>
+                    {% if devolucao.conferencia %}
+                        {% if devolucao.conferencia.status == "CONCLUIDA" %}
+                            {% selo_status devolucao.conferencia.resultado devolucao.conferencia.get_resultado_display %}
+                        {% else %}
+                            {% selo_status devolucao.conferencia.status devolucao.conferencia.get_status_display %}
+                        {% endif %}
+                    {% else %}
+                        {% selo_status "A_CONFERIR" "A conferir" %}
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p>Nenhuma devolução com XML importado.</p>
+    {% endif %}
+
+</div>
+
+{% endblock %}

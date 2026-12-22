@@ -72,13 +72,13 @@ TODOMODA | Portal de Devoluções
             {% if pode_tratar_xml %}</a>{% else %}</div>{% endif %}
         </li>
 
-        <li class="fluxo-etapa fluxo-em-breve">
-            <div class="fluxo-card">
+        <li class="fluxo-etapa">
+            {% if pode_conferir_fisico %}<a class="fluxo-card" href="{% url 'lista_conferencia' %}">{% else %}<div class="fluxo-card">{% endif %}
                 <span class="fluxo-numero">6</span>
-                <span class="fluxo-quem">Em breve</span>
+                <span class="fluxo-quem">Conferente</span>
                 <h3>Conferência no CD</h3>
-                <p>Contagem física dos produtos no centro de distribuição.</p>
-            </div>
+                <p>Bipagem das peças recebidas e comparação com o XML.</p>
+            {% if pode_conferir_fisico %}</a>{% else %}</div>{% endif %}
         </li>
 
         <li class="fluxo-etapa fluxo-em-breve">

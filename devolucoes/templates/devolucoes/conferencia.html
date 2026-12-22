@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% load portal %}
+
+{% block title %}
+Conferência {{ devolucao.codigo_processo }}
+{% endblock %}
+
+{% block content %}
+
+<a class="voltar" href="{% url 'lista_conferencia' %}">← Conferência física</a>
+
+<div class="card">
+
+    <div class="page-title">
+        <h1>{{ devolucao.codigo_processo }}</h1>
+        <p>
+            {{ devolucao.loja }} ·
+            {% if conferencia %}
+                {% if conferencia.status == "CONCLUIDA" %}
+                    Concluída por {{ conferencia.concluida_por.get_full_name|default:conferencia.concluida_por.username }}
+                    em {{ conferencia.concluida_em|date:"d/m/Y H:i" }}
+                    {% selo_status conferencia.resultado conferencia.get_resultado_display %}
+                {% else %}
+                    Iniciada por {{ conferencia.conferente.get_full_name|default:conferencia.conferente.username }}
+                    em {{ conferencia.iniciada_em|date:"d/m/Y H:i" }}
+                    {% selo_status conferencia.status conferencia.get_status_display %}
+                {% endif %}
+            {% else %}
+                Conferência não iniciada
+            {% endif %}
+        </p>
+    </div>
+
+    {% if not conferencia %}
+
+        {% if possui_xml %}
+        <form method="post" action="{% url 'iniciar_conferencia' devolucao.id %}">
+            {% csrf_token %}
+            <button class="btn" type="submit">Iniciar conferência</button>
+        </form>
+        {% else %}
+        <p>Esta devolução ainda não tem XML. O Operador precisa importar a nota antes da conferência.</p>
+        {% endif %}
+
+    {% elif conferencia.status == "EM_ANDAMENTO" %}
+
+        {# O leitor de código de barras digita o EAN e aperta Enter. #}
+        <form method="post" action="{% url 'bipar_peca' devolucao.id %}" class="form-bipagem">
+            {% csrf_token %}
+            <div class="campo-curto">
+                <label for="ean">EAN</label>
+                <input type="text" name="ean" id="ean" autocomplete="off" inputmode="numeric" autofocus required>
+            </div>
+            <div class="campo-quantidade">
+                <label for="quantidade">Qtd</label>
+                <input type="number" name="quantidade" id="quantidade" value="1" min="1" max="{{ quantidade_maxima }}">
+            </div>
+            <button class="btn" type="submit">Bipar</button>
+        </form>
+
+    {% endif %}
+
+</div>
+
+{% if conferencia %}
+
+<div class="card">
+
+    <h2>Físico × XML</h2>
+
+    {% if resumo %}
+    <p class="conferencia-resumo">
+        {{ resumo.pecas_recebidas }} peça{{ resumo.pecas_recebidas|pluralize }} recebida{{ resumo.pecas_recebidas|pluralize }}
+        de {{ resumo.pecas_faturadas }} faturada{{ resumo.pecas_faturadas|pluralize }} ·
+        OK: {{ resumo.ok }} · Falta: {{ resumo.falta }} · Sobra: {{ resumo.sobra }} ·
+        Fora do XML: {{ resumo.nao_faturado }} · EAN não cadastrado: {{ resumo.nao_identificado }}
+    </p>
+    {% endif %}
+
+    <div class="tabela-rolagem">
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>SKU</th>
+                <th>EAN</th>
+                <th>Família</th>
+                <th class="centro">Faturada (XML)</th>
+                <th class="centro">Recebida</th>
+                <th class="centro">Diferença</th>
+                <th>Resultado</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for linha in linhas %}
+            <tr>
+                <td>{{ linha.sku|default:"-" }}</td>
+                <td>{{ linha.ean|default:"-" }}</td>
+                <td>{{ linha.familia|default:"-" }}</td>
+                <td class="centro">{% if linha.faturada is None %}-{% else %}{{ linha.faturada }}{% endif %}</td>
+                <td class="centro">{{ linha.recebida }}</td>
+                <td class="centro">{% if linha.diferenca > 0 %}+{% endif %}{{ linha.diferenca }}</td>
+                <td>{% selo_status linha.resultado linha.rotulo %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7">Nada a conferir.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+    {% if conferencia.status == "EM_ANDAMENTO" %}
+    <form method="post" action="{% url 'concluir_conferencia' devolucao.id %}"
+          data-confirmar="Concluir a conferência de {{ devolucao.codigo_processo }}? Depois não dá para bipar mais." data-confirmar-botao="Concluir">
+        {% csrf_token %}
+        <button class="btn" type="submit">Concluir conferência</button>
+    </form>
+    {% endif %}
+
+</div>
+
+{% if conferencia.status == "EM_ANDAMENTO" and itens_lidos %}
+<div class="card">
+
+    <h2>Leituras</h2>
+
+    <div class="tabela-rolagem">
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>SKU</th>
+                <th>EAN</th>
+                <th class="centro">Peças</th>
+                <th class="centro">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in itens_lidos %}
+            <tr>
+                <td>{{ item.sku|default:"EAN não cadastrado" }}</td>
+                <td>{{ item.ean }}</td>
+                <td class="centro">{{ item.quantidade_recebida }}</td>
+                <td class="centro">
+                    <form method="post" action="{% url 'remover_peca_conferencia' devolucao.id item.id %}">
+                        {% csrf_token %}
+                        <button class="btn btn-perigo" type="submit">Tirar 1</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+</div>
+{% endif %}
+
+{% endif %}
+
+{% endblock %}

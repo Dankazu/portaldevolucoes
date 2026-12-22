@@ -11,10 +11,11 @@ TONS = {
     "erro": {
         "RECUSADA", "REPROVADA", "REJEITADO", "DIVERGENTE",
         "NAO_ENCONTRADO_NO_XML", "EXISTE_APENAS_NO_XML",
+        "FALTA", "SOBRA", "NAO_FATURADO", "NAO_IDENTIFICADO",
     },
     "aviso": {
         "EM_ANALISE", "AG_APROVACAO", "PENDENTE", "VALIDACAO_XML",
-        "CONFERENCIA",
+        "CONFERENCIA", "EM_ANDAMENTO",
     },
 }
 

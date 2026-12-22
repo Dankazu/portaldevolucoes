@@ -1725,3 +1725,29 @@ dialog.confirmar::backdrop{
     outline:none;
     border-color:#000;
 }
+
+/* Conferência física: EAN, quantidade e botão na mesma linha. */
+.form-bipagem{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:flex-end;
+    gap:12px;
+}
+
+.form-bipagem .campo-curto{
+    margin:0;
+}
+
+.campo-quantidade{
+    width:90px;
+}
+
+.campo-quantidade input{
+    width:100%;
+    box-sizing:border-box;
+}
+
+.conferencia-resumo{
+    color:#444;
+    font-size:14px;
+}

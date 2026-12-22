@@ -886,3 +886,148 @@ class ResultadoTeste(models.Model):
         verbose_name_plural = "Resultados dos Testes"
 
         ordering = ["-id"]
+
+
+class ConferenciaFisica(models.Model):
+    """Conferência física da devolução no CD (seção 11 do descritivo):
+    o Conferente bipa as peças recebidas e o sistema compara com o XML."""
+
+    STATUS_CHOICES = [
+        ("EM_ANDAMENTO", "Em andamento"),
+        ("CONCLUIDA", "Concluída"),
+    ]
+
+    RESULTADO_CHOICES = [
+        ("OK", "Sem divergência"),
+        ("DIVERGENTE", "Com divergência"),
+    ]
+
+    devolucao = models.OneToOneField(
+        Devolucao,
+        on_delete=models.PROTECT,
+        related_name="conferencia",
+        verbose_name="devolução"
+    )
+
+    conferente = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="conferencias",
+        verbose_name="conferente"
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="EM_ANDAMENTO",
+        verbose_name="status"
+    )
+
+    resultado = models.CharField(
+        max_length=20,
+        choices=RESULTADO_CHOICES,
+        blank=True,
+        default="",
+        verbose_name="resultado"
+    )
+
+    iniciada_em = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="iniciada em"
+    )
+
+    concluida_em = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="concluída em"
+    )
+
+    concluida_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="conferencias_concluidas",
+        verbose_name="concluída por"
+    )
+
+    class Meta:
+        verbose_name = "Conferência física"
+        verbose_name_plural = "Conferências físicas"
+        ordering = ["-iniciada_em"]
+
+    def __str__(self):
+        return f"Conferência {self.devolucao}"
+
+
+class ItemConferencia(models.Model):
+    """Uma linha da conferência: peças recebidas de um SKU (ou de um EAN
+    não cadastrado). Ao concluir, grava também o faturado e o resultado."""
+
+    RESULTADO_CHOICES = [
+        ("OK", "OK"),
+        ("FALTA", "Falta"),
+        ("SOBRA", "Sobra"),
+        ("NAO_FATURADO", "Não está no XML"),
+        ("NAO_IDENTIFICADO", "EAN não cadastrado"),
+    ]
+
+    conferencia = models.ForeignKey(
+        ConferenciaFisica,
+        on_delete=models.CASCADE,
+        related_name="itens",
+        verbose_name="conferência"
+    )
+
+    sku = models.CharField(
+        max_length=50,
+        blank=True,
+        default="",
+        verbose_name="SKU"
+    )
+
+    ean = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        verbose_name="EAN"
+    )
+
+    quantidade_recebida = models.PositiveIntegerField(
+        default=0,
+        verbose_name="quantidade recebida"
+    )
+
+    quantidade_faturada = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="quantidade faturada"
+    )
+
+    resultado = models.CharField(
+        max_length=20,
+        choices=RESULTADO_CHOICES,
+        blank=True,
+        default="",
+        verbose_name="resultado"
+    )
+
+    class Meta:
+        verbose_name = "Item conferido"
+        verbose_name_plural = "Itens conferidos"
+        ordering = ["sku", "ean"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["conferencia", "sku", "ean"],
+                name="item_conferencia_unico",
+            ),
+        ]
+
+    @property
+    def quantidade_divergente(self):
+        if self.quantidade_faturada is None:
+            return None
+        return self.quantidade_recebida - self.quantidade_faturada
+
+    def __str__(self):
+        return f"{self.sku or self.ean}: {self.quantidade_recebida}"

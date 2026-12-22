@@ -62,6 +62,12 @@ def pode_tratar_xml(user):
     return papel_do_usuario(user) in (ADMINISTRADOR, PerfilUsuario.OPERADOR)
 
 
+def pode_conferir_fisico(user):
+    """Conferência física no CD (bipagem): Conferente e administrador."""
+
+    return papel_do_usuario(user) in (ADMINISTRADOR, PerfilUsuario.CONFERENTE)
+
+
 def sem_loja(user):
     """Usuário de loja que ainda não foi ligado a uma loja."""
 
@@ -109,5 +115,6 @@ def contexto_acesso(request):
         "papel_usuario": papel_do_usuario(user),
         "pode_decidir": pode_decidir(user),
         "pode_tratar_xml": pode_tratar_xml(user),
+        "pode_conferir_fisico": pode_conferir_fisico(user),
         "ve_todas_as_lojas": ve_todas_as_lojas(user),
     }
