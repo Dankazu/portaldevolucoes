@@ -144,3 +144,49 @@
                 .setAttribute("aria-expanded", aberto);
         }
     </script>
+
+<div class="tm-carregando" aria-hidden="true"></div>
+
+<script>
+    // Barra de carregamento: aparece ao clicar num link interno ou enviar
+    // um formulário, e some quando a página volta pelo botão Voltar.
+    (function () {
+        const barra = document.querySelector(".tm-carregando");
+        function mostrar() { barra.classList.add("ativo"); }
+        document.addEventListener("click", function (evento) {
+            const link = evento.target.closest("a[href]");
+            if (!link || evento.defaultPrevented || evento.button !== 0) return;
+            if (evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey) return;
+            if (link.target === "_blank" || link.hasAttribute("download")) return;
+            const destino = new URL(link.href, location.href);
+            if (destino.origin !== location.origin) return;
+            if (destino.pathname === location.pathname && destino.hash) return;
+            mostrar();
+        });
+        document.addEventListener("submit", function (evento) {
+            if (!evento.defaultPrevented && evento.target.target !== "_blank") mostrar();
+        });
+        window.addEventListener("pageshow", function () { barra.classList.remove("ativo"); });
+    })();
+</script>
+
+<script>
+    // Listas que abrem ao clicar (filtros e menu do usuário):
+    // abre uma por vez e fecha ao clicar fora ou apertar Esc.
+    (function () {
+        const listas = document.querySelectorAll("details.filtro-pill, details.usuario-menu");
+        function fecharTodas(exceto) {
+            listas.forEach(function (d) { if (d !== exceto) d.open = false; });
+        }
+        listas.forEach(function (d) {
+            d.addEventListener("toggle", function () { if (d.open) fecharTodas(d); });
+        });
+        document.addEventListener("click", function (e) {
+            const dentro = e.target.closest("details.filtro-pill, details.usuario-menu");
+            fecharTodas(dentro);
+        });
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") fecharTodas(null);
+        });
+    })();
+</script>

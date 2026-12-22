@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.db import IntegrityError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .forms import ResultadoTesteForm, VersaoRegraForm
@@ -12,7 +13,9 @@ from .views import somente_administrador
 @somente_administrador
 def regras(request, numero=None):
 
-    versoes = list(VersaoRegra.objects.defer("texto"))
+    versoes = list(
+        VersaoRegra.objects.defer("texto").select_related("criado_por")
+    )
 
     if numero is None and not versoes:
 
@@ -30,6 +33,27 @@ def regras(request, numero=None):
     testes = list(
         versao.testes.prefetch_related("resultados__usuario")
     )
+
+    em_vigor = versao.numero == versoes[0].numero
+
+    if em_vigor:
+
+        # A versão em vigor junta o que ainda falta testar das versões
+        # anteriores: testes sem resultado ou cujo último resultado foi
+        # "não funcionou". Assim tudo é testado num lugar só.
+        for teste in (
+            TesteRegra.objects
+            .filter(versao__numero__lt=versao.numero)
+            .select_related("versao")
+            .prefetch_related("resultados__usuario")
+            .order_by("-versao__numero", "id")
+        ):
+
+            ultimo = next(iter(teste.resultados.all()), None)
+
+            if ultimo is None or not ultimo.funcionou:
+                teste.de_versao = teste.versao.numero
+                testes.append(teste)
 
     for teste in testes:
 
@@ -50,6 +74,7 @@ def regras(request, numero=None):
         {
             "versoes": versoes,
             "versao": versao,
+            "em_vigor": em_vigor,
             "anterior": anterior,
             "completo": completo,
             "secoes": [
@@ -163,4 +188,16 @@ def registrar_teste_regra(request, teste_id):
             for erro in erros:
                 messages.error(request, erro)
 
-    return redirect("regras_versao", numero=teste.versao.numero)
+    # Volta para a tela de onde o teste foi marcado (a versão em vigor
+    # mostra também os testes pendentes das anteriores).
+    try:
+        voltar = int(request.POST.get("voltar", ""))
+    except ValueError:
+        voltar = teste.versao.numero
+
+    if not VersaoRegra.objects.filter(numero=voltar).exists():
+        voltar = teste.versao.numero
+
+    return redirect(
+        f"{reverse('regras_versao', args=[voltar])}#teste-{teste.id}"
+    )

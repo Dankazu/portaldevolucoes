@@ -1,0 +1,16 @@
+{% load i18n %}
+{# Filtro em forma de botão com lista que abre (padrão TODOMODA). #}
+{% with escolhido=choices|first %}
+<details class="filtro-pill{% for choice in choices %}{% if choice.selected and not forloop.first %} filtro-ativo{% endif %}{% endfor %}">
+  <summary>
+    <span class="filtro-nome">{{ title|capfirst }}</span>
+    <span class="filtro-valor">{% for choice in choices %}{% if choice.selected %}{{ choice.display }}{% endif %}{% endfor %}</span>
+  </summary>
+  <ul>
+  {% for choice in choices %}
+    <li{% if choice.selected %} class="selected"{% endif %}>
+    <a href="{{ choice.query_string|iriencode }}">{{ choice.display }}</a></li>
+  {% endfor %}
+  </ul>
+</details>
+{% endwith %}

@@ -3,7 +3,8 @@
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | TODOMODA{% endblock %}
 
-{% block extrastyle %}
+{# Estilos TODOMODA por último, para valerem sobre os do Django. #}
+{% block responsive %}
 {{ block.super }}
 <link rel="stylesheet" href="{% static 'css/menu.css' %}">
 <link rel="stylesheet" href="{% static 'css/admin-todomoda.css' %}">
@@ -23,10 +24,17 @@
 </div>
 {% endblock %}
 
+{% block usertools %}
+{% if has_permission %}
+<div id="user-tools">{% include '_usuario.html' %}</div>
+{% endif %}
+{% endblock %}
+
 {% block nav-global %}{% endblock %}
 
 {# Mesmo menu lateral do portal, em todas as telas do admin (só para quem entrou). #}
 {% block extrabody %}
 {{ block.super }}
 {% if has_permission %}{% include '_menu.html' %}{% endif %}
+
 {% endblock extrabody %}

@@ -128,12 +128,12 @@ html[data-theme]{
     text-underline-offset:3px;
 }
 
-div.breadcrumbs{
+ol.breadcrumbs{
     padding:12px 24px;
     border-bottom:1px solid var(--hairline-color);
 }
 
-div.breadcrumbs a{
+ol.breadcrumbs a{
     text-decoration:underline;
     text-underline-offset:3px;
 }
@@ -212,14 +212,14 @@ textarea:focus{
 }
 
 /* Espaço para o menu lateral do portal (menu.css). */
-body:has(#sidebar) div.breadcrumbs,
+body:has(#sidebar) ol.breadcrumbs,
 body:has(#sidebar) #main,
 body:has(#sidebar) #footer{
     margin-left:72px;
 }
 
 @media (hover: none) and (min-width: 901px){
-    body:has(#sidebar) div.breadcrumbs,
+    body:has(#sidebar) ol.breadcrumbs,
     body:has(#sidebar) #main,
     body:has(#sidebar) #footer{
         margin-left:264px;
@@ -227,7 +227,7 @@ body:has(#sidebar) #footer{
 }
 
 @media (max-width: 900px){
-    body:has(#sidebar) div.breadcrumbs,
+    body:has(#sidebar) ol.breadcrumbs,
     body:has(#sidebar) #main,
     body:has(#sidebar) #footer{
         margin-left:0;
@@ -235,5 +235,536 @@ body:has(#sidebar) #footer{
 
     body:has(#sidebar) #header{
         padding-right:70px;
+    }
+}
+
+/* LISTAS DO ADMIN: busca, filtros e tabela no padrão do portal. */
+
+#content{
+    padding:24px 32px;
+}
+
+#changelist #toolbar{
+    margin-bottom:16px;
+    padding:12px;
+    border:1px solid var(--hairline-color);
+    border-radius:8px;
+    background:#fafafa;
+}
+
+#changelist #toolbar form input[type="text"]{
+    height:38px;
+    min-width:280px;
+    padding:6px 12px;
+    border-radius:6px;
+}
+
+#changelist #toolbar form input[type="submit"],
+#changelist .actions button{
+    height:38px;
+    padding:0 16px;
+    border:1px solid #000;
+    border-radius:6px;
+    background:#000;
+    color:#fff;
+    font-weight:600;
+    cursor:pointer;
+}
+
+#result_list{
+    border:1px solid var(--hairline-color);
+    border-radius:8px;
+    overflow:hidden;
+}
+
+#result_list thead th{
+    background:#fafafa;
+    color:#6b6b6b;
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+}
+
+#result_list tbody tr:hover td,
+#result_list tbody tr:hover th{
+    background:#fafafa;
+}
+
+p.paginator{
+    border-top:none;
+    color:#6b6b6b;
+}
+
+.submit-row{
+    border-radius:8px;
+}
+
+/* Telas largas do admin sem a lista de tabelas do Django. */
+#main{
+    display:block;
+}
+
+#nav-sidebar,
+#toggle-nav-sidebar{
+    display:none;
+}
+
+@media (max-width: 767px){
+    #content{
+        padding:16px;
+    }
+
+    #changelist #toolbar form input[type="text"]{
+        min-width:0;
+        width:100%;
+    }
+}
+
+ol.breadcrumbs{
+    padding:12px 32px;
+}
+
+#changelist #toolbar form > div{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+}
+
+@media (max-width: 767px){
+    ol.breadcrumbs{
+        padding:10px 16px;
+    }
+
+    #changelist #toolbar form > div label{
+        flex:0 0 auto;
+    }
+
+    #changelist #toolbar form input[type="text"]{
+        flex:1;
+        width:auto;
+    }
+}
+
+#changelist #toolbar #searchbar,
+#changelist #toolbar form input[type="submit"]{
+    height:40px;
+    min-height:0;
+    margin:0;
+    box-sizing:border-box;
+}
+
+/* Mesma largura centralizada do portal. */
+#content{
+    max-width:1280px;
+    margin-left:auto;
+    margin-right:auto;
+    box-sizing:border-box;
+}
+
+ol.breadcrumbs{
+    padding-left:max(32px, calc((100% - 1280px) / 2 + 32px));
+    padding-right:max(32px, calc((100% - 1280px) / 2 + 32px));
+}
+
+@media (prefers-reduced-motion: no-preference){
+    #content{
+        animation:tm-surgir .4s cubic-bezier(.2,.7,.2,1) both;
+    }
+
+    .button:active,
+    input[type=submit]:active,
+    .object-tools a:active{
+        transform:scale(.97);
+    }
+}
+
+@media (max-width: 767px){
+    ol.breadcrumbs{
+        padding-left:16px;
+        padding-right:16px;
+    }
+}
+
+/* Painel inicial do admin: lista de tabelas à esquerda e "Ações recentes"
+   à direita, no layout próprio do Django, só que centralizado. */
+.dashboard #content.colMS{
+    width:auto;
+    margin-right:auto;
+    padding-right:332px;
+}
+
+.dashboard #content.colMS #content-main{
+    width:100%;
+}
+
+@media (max-width: 1024px){
+    .dashboard #content.colMS{
+        padding-right:32px;
+    }
+
+    .dashboard #content.colMS #content-related{
+        float:none;
+        width:auto;
+        margin:16px 0 0;
+    }
+}
+
+@media (max-width: 767px){
+    .dashboard #content.colMS{
+        padding-right:16px;
+    }
+}
+
+/* FILTROS EM BARRA (como nas lojas on-line): botões acima da tabela,
+   cada um abre a sua lista. */
+
+#changelist .changelist-form-container{
+    flex-direction:column;
+    align-items:stretch;
+}
+
+#changelist .changelist-form-container:has(#changelist-filter) > div{
+    max-width:none;
+    width:100%;
+}
+
+#changelist-filter{
+    order:0;
+    flex:none;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px;
+    margin:0 0 16px;
+    padding:0;
+    border:none;
+    border-radius:0;
+    overflow:visible;
+    background:transparent;
+}
+
+#changelist-filter > h2{
+    display:none;
+}
+
+#changelist-filter-extra-actions{
+    order:2;
+    display:flex;
+    gap:12px;
+    margin:0 0 0 4px;
+    padding:0;
+    border:none;
+}
+
+#changelist-filter-extra-actions h3{
+    margin:0;
+    padding:0;
+    font-size:12px;
+    font-weight:400;
+}
+
+#changelist-filter-extra-actions a{
+    color:#6b6b6b;
+}
+
+details.filtro-pill{
+    position:relative;
+    margin:0;
+    border:none;
+}
+
+details.filtro-pill > summary{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    height:38px;
+    padding:0 14px;
+    border:1px solid #c9c9c9;
+    border-radius:6px;
+    background:#fff;
+    color:#000;
+    font-size:13px;
+    list-style:none;
+    cursor:pointer;
+    user-select:none;
+    transition:border-color .2s, background .2s, color .2s;
+}
+
+details.filtro-pill > summary::-webkit-details-marker{
+    display:none;
+}
+
+details.filtro-pill > summary::after{
+    content:"";
+    width:7px;
+    height:7px;
+    margin-left:4px;
+    border-right:1.6px solid currentColor;
+    border-bottom:1.6px solid currentColor;
+    transform:translateY(-2px) rotate(45deg);
+    transition:transform .2s;
+}
+
+details.filtro-pill[open] > summary::after{
+    transform:translateY(2px) rotate(-135deg);
+}
+
+details.filtro-pill > summary:hover,
+details.filtro-pill[open] > summary{
+    border-color:#000;
+}
+
+.filtro-nome{
+    color:#6b6b6b;
+}
+
+.filtro-nome::after{
+    content:":";
+}
+
+.filtro-valor{
+    font-weight:600;
+}
+
+/* Filtro em uso: botão preto. */
+details.filtro-pill.filtro-ativo > summary{
+    border-color:#000;
+    background:#000;
+    color:#fff;
+}
+
+details.filtro-pill.filtro-ativo .filtro-nome{
+    color:#cfcfcf;
+}
+
+details.filtro-pill > ul{
+    position:absolute;
+    top:calc(100% + 6px);
+    left:0;
+    z-index:50;
+    min-width:220px;
+    max-height:320px;
+    overflow-y:auto;
+    margin:0;
+    padding:6px;
+    border:1px solid #e5e5e5;
+    border-radius:8px;
+    background:#fff;
+    box-shadow:0 12px 28px rgba(0,0,0,.12);
+    list-style:none;
+}
+
+details.filtro-pill > ul li{
+    margin:0;
+    padding:0;
+    border:none;
+    list-style:none;
+}
+
+details.filtro-pill > ul a{
+    display:block;
+    padding:8px 10px;
+    border-radius:6px;
+    color:#292929;
+    font-size:13px;
+    text-decoration:none;
+}
+
+#changelist-filter details.filtro-pill > ul a:hover{
+    background:#f6f6f6;
+    color:#000;
+    text-decoration:none;
+}
+
+details.filtro-pill > ul li.selected a{
+    background:#fff0f5;
+    color:#000;
+    font-weight:600;
+    box-shadow:inset 3px 0 0 #ff276d;
+}
+
+@media (prefers-reduced-motion: no-preference){
+    details.filtro-pill[open] > ul{
+        animation:tm-surgir .18s ease-out both;
+    }
+}
+
+@media (max-width: 767px){
+    details.filtro-pill{
+        position:static;
+    }
+
+    #changelist-filter{
+        position:relative;
+    }
+
+    details.filtro-pill > ul{
+        left:0;
+        right:0;
+        min-width:0;
+    }
+}
+
+/* MENSAGENS: mesmo padrão do portal (caixa com faixa colorida à esquerda). */
+
+ul.messagelist{
+    max-width:1280px;
+    margin:16px auto 0;
+    padding:0 32px;
+}
+
+ul.messagelist li,
+ul.messagelist li.success,
+ul.messagelist li.warning,
+ul.messagelist li.error,
+ul.messagelist li.info{
+    margin:0 0 10px;
+    padding:14px 16px;
+    border:1px solid #e5e5e5;
+    border-left:4px solid #000;
+    border-radius:6px;
+    background:#fff;
+    background-image:none;
+    color:#292929;
+    font-size:14px;
+    font-weight:600;
+}
+
+ul.messagelist li.success{
+    border-color:#b7e2c4;
+    border-left-color:#1e8e3e;
+    background:#eaf7ee;
+    color:#0f5c25;
+}
+
+ul.messagelist li.warning{
+    border-color:#f1dc9c;
+    border-left-color:#d9a400;
+    background:#fff8e1;
+    color:#7a5b00;
+}
+
+ul.messagelist li.error{
+    border-color:#f3c0c0;
+    border-left-color:#d32f2f;
+    background:#fdecec;
+    color:#a11d1d;
+}
+
+ul.messagelist li a{
+    color:inherit;
+    text-decoration:underline;
+}
+
+.errornote{
+    padding:14px 16px;
+    border:1px solid #f3c0c0;
+    border-left:4px solid #d32f2f;
+    border-radius:6px;
+    background:#fdecec;
+    background-image:none;
+    color:#a11d1d;
+    font-size:14px;
+    font-weight:600;
+}
+
+ul.errorlist li{
+    border-radius:6px;
+    font-size:13px;
+}
+
+#user-tools{
+    display:flex;
+    align-items:center;
+}
+
+@media (max-width: 767px){
+    ul.messagelist{
+        padding:0 16px;
+    }
+}
+
+/* Ajustes finos da barra de filtros sobre o padrão do Django. */
+#changelist-filter details.filtro-pill > summary{
+    margin:0;
+    padding:0 14px;
+    font-weight:400;
+}
+
+#changelist-filter details.filtro-pill > summary::before{
+    content:none;
+}
+
+#changelist-filter details.filtro-pill > ul{
+    margin:0;
+    padding:6px;
+    border-bottom:1px solid #e5e5e5;
+}
+
+#changelist-filter details.filtro-pill li.selected{
+    margin:0;
+    padding:0;
+    border-left:none;
+}
+
+#changelist-filter details.filtro-pill > ul a{
+    display:block;
+    color:#292929;
+    text-decoration:none;
+}
+
+#changelist-filter details.filtro-pill > ul li.selected a{
+    color:#000;
+}
+
+/* Filtro de datas (Período) no mesmo visual. */
+#changelist .toplinks{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px;
+    margin:0 0 12px;
+    padding:0;
+    border:none;
+    background:none;
+    font-size:13px;
+}
+
+#changelist .toplinks #date-hierarchy-label{
+    margin-right:4px;
+    color:#6b6b6b;
+    font-weight:400;
+}
+
+#changelist .toplinks a{
+    padding:5px 12px;
+    border:1px solid #c9c9c9;
+    border-radius:999px;
+    color:#000;
+    text-decoration:none;
+}
+
+#changelist .toplinks a:hover{
+    border-color:#000;
+}
+
+/* Celular: logo e usuário na mesma linha. */
+@media (max-width: 767px){
+    #header{
+        flex-direction:row;
+        flex-wrap:nowrap;
+        align-items:center;
+        justify-content:space-between;
+        padding-right:72px;
+    }
+
+    #header .marca-admin span{
+        display:none;
+    }
+
+    #user-tools{
+        margin:0 0 0 auto;
     }
 }

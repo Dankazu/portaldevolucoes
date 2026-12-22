@@ -14,6 +14,26 @@ from .models import (
 )
 
 
+class PadraoAdmin(admin.ModelAdmin):
+    """Padrão de todas as abas da Administração: busca no topo,
+    filtros na mesma ordem (status, tipo, loja, data) e 50 linhas
+    por página."""
+
+    list_per_page = 50
+
+    empty_value_display = "-"
+
+
+class PadraoAdmin(PadraoAdmin):
+    """Padrão de todas as abas da Administração: busca no topo,
+    filtros na mesma ordem (status, tipo, loja, data) e 50 linhas
+    por página."""
+
+    list_per_page = 50
+
+    empty_value_display = "-"
+
+
 class FotoItemSolicitacaoInline(
     admin.TabularInline
 ):
@@ -63,7 +83,7 @@ class ItemDevolucaoInline(
 
 
 @admin.register(Loja)
-class LojaAdmin(admin.ModelAdmin):
+class LojaAdmin(PadraoAdmin):
 
     list_display = (
         "numero_loja",
@@ -86,7 +106,7 @@ class LojaAdmin(admin.ModelAdmin):
 
 
 @admin.register(SolicitacaoDevolucao)
-class SolicitacaoDevolucaoAdmin(admin.ModelAdmin):
+class SolicitacaoDevolucaoAdmin(PadraoAdmin):
 
     list_display = (
         "codigo",
@@ -97,8 +117,10 @@ class SolicitacaoDevolucaoAdmin(admin.ModelAdmin):
     )
 
     list_filter = (
+        "status",
         "motivo",
-        "status"
+        "loja",
+        "criado_em",
     )
 
     search_fields = (
@@ -115,9 +137,11 @@ class SolicitacaoDevolucaoAdmin(admin.ModelAdmin):
         ItemSolicitacaoInline
     ]
 
+    date_hierarchy = "criado_em"
+
 
 @admin.register(Produto)
-class ProdutoAdmin(admin.ModelAdmin):
+class ProdutoAdmin(PadraoAdmin):
 
     list_display = (
         "ean",
@@ -142,11 +166,9 @@ class ProdutoAdmin(admin.ModelAdmin):
         "sku"
     )
 
-    list_per_page = 100
-
 
 @admin.register(Devolucao)
-class DevolucaoAdmin(admin.ModelAdmin):
+class DevolucaoAdmin(PadraoAdmin):
 
     list_display = (
         "codigo_processo",
@@ -158,8 +180,10 @@ class DevolucaoAdmin(admin.ModelAdmin):
     )
 
     list_filter = (
+        "status",
         "tipo",
-        "status"
+        "loja",
+        "criado_em",
     )
 
     search_fields = (
@@ -177,9 +201,11 @@ class DevolucaoAdmin(admin.ModelAdmin):
         ItemDevolucaoInline
     ]
 
+    date_hierarchy = "criado_em"
+
 
 @admin.register(ItemDevolucao)
-class ItemDevolucaoAdmin(admin.ModelAdmin):
+class ItemDevolucaoAdmin(PadraoAdmin):
 
     list_display = (
         "devolucao",
@@ -194,7 +220,8 @@ class ItemDevolucaoAdmin(admin.ModelAdmin):
     list_filter = (
         "status_validacao",
         "aprovado",
-        "divergencia"
+        "divergencia",
+        "devolucao__loja",
     )
 
     search_fields = (
@@ -203,52 +230,64 @@ class ItemDevolucaoAdmin(admin.ModelAdmin):
         "devolucao__codigo_processo"
     )
 
-    list_per_page = 100
-
 
 @admin.register(ItemXMLOrigem)
-class ItemXMLOrigemAdmin(admin.ModelAdmin):
+class ItemXMLOrigemAdmin(PadraoAdmin):
 
     list_display = (
+        "devolucao",
         "numero_nf",
         "sku",
         "ean",
         "cfop",
-        "quantidade"
+        "quantidade",
+        "data_importacao",
     )
 
     search_fields = (
         "numero_nf",
         "sku",
-        "ean"
+        "ean",
+        "devolucao__codigo_processo",
     )
 
-    list_per_page = 100
+    list_filter = (
+        "devolucao__loja",
+        "data_importacao",
+    )
+
+    date_hierarchy = "data_importacao"
 
 
 @admin.register(Divergencia)
-class DivergenciaAdmin(admin.ModelAdmin):
+class DivergenciaAdmin(PadraoAdmin):
 
     list_display = (
+        "devolucao",
         "sku",
         "quantidade_planilha",
         "quantidade_xml",
-        "status"
+        "status",
+        "criado_em",
     )
 
     list_filter = (
         "status",
+        "devolucao__loja",
+        "criado_em",
     )
 
     search_fields = (
         "sku",
+        "ean",
+        "devolucao__codigo_processo",
     )
 
-    list_per_page = 100
+    date_hierarchy = "criado_em"
 
 
 @admin.register(DemandaAprovacao)
-class DemandaAprovacaoAdmin(admin.ModelAdmin):
+class DemandaAprovacaoAdmin(PadraoAdmin):
 
     list_display = (
         "id",
@@ -259,19 +298,24 @@ class DemandaAprovacaoAdmin(admin.ModelAdmin):
 
     list_filter = (
         "status",
+        "devolucao__loja",
+        "data_criacao",
     )
 
     search_fields = (
         "id",
+        "devolucao__codigo_processo",
     )
 
     ordering = (
         "-data_criacao",
     )
 
+    date_hierarchy = "data_criacao"
+
 
 @admin.register(ItemSolicitacao)
-class ItemSolicitacaoAdmin(admin.ModelAdmin):
+class ItemSolicitacaoAdmin(PadraoAdmin):
 
     list_display = (
         "solicitacao",
@@ -285,17 +329,17 @@ class ItemSolicitacaoAdmin(admin.ModelAdmin):
         "produto__ean"
     )
 
-    list_per_page = 100
-
     inlines = [
         FotoItemSolicitacaoInline
     ]
 
+    list_filter = (
+        "solicitacao__status",
+        "solicitacao__loja",
+    )
 
 @admin.register(FotoItemSolicitacao)
-class FotoItemSolicitacaoAdmin(
-    admin.ModelAdmin
-):
+class FotoItemSolicitacaoAdmin(PadraoAdmin):
 
     list_display = (
         "item_solicitacao",
@@ -304,9 +348,25 @@ class FotoItemSolicitacaoAdmin(
 
     search_fields = (
         "item_solicitacao__produto__sku",
-        "item_solicitacao__produto__ean"
+        "item_solicitacao__produto__ean",
+        "item_solicitacao__solicitacao__codigo",
     )
 
     ordering = (
         "-criado_em",
     )
+
+    list_filter = (
+        "item_solicitacao__solicitacao__loja",
+        "criado_em",
+    )
+
+    date_hierarchy = "criado_em"
+
+
+# Aparência da Administração: o menu lateral do portal substitui a lista
+# de tabelas do Django, e os títulos seguem o nome do portal.
+admin.site.enable_nav_sidebar = False
+admin.site.site_header = "TODOMODA | Administração"
+admin.site.site_title = "TODOMODA"
+admin.site.index_title = "Administração do portal"

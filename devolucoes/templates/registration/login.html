@@ -54,7 +54,7 @@
                 Use seu usuário e senha do portal.
             </p>
 
-            {% if form.errors %}
+            {% if login_erro or form.errors %}
 
                 <p
                     class="login-erro"
@@ -71,7 +71,7 @@
                 type="text"
                 id="id_username"
                 name="username"
-                value="{{ form.username.value|default_if_none:'' }}"
+                value="{% if login_usuario %}{{ login_usuario }}{% else %}{{ form.username.value|default_if_none:'' }}{% endif %}"
                 autocomplete="username"
                 autocapitalize="none"
                 spellcheck="false"

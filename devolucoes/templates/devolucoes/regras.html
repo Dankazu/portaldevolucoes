@@ -17,7 +17,8 @@ Regras de Negócio
             {% if versao %}
 
             <p>
-                Versão {{ versao.numero }}: {{ versao.titulo }}<br>
+                Versão {{ versao.numero }}: {{ versao.titulo }}
+                {% if versao.numero == versoes.0.numero %}<span class="selo-vigor">Em vigor</span>{% endif %}<br>
                 Publicada por {{ versao.criado_por.get_username }}
                 em {{ versao.criado_em|date:"d/m/Y H:i" }}
             </p>
@@ -36,19 +37,34 @@ Regras de Negócio
 
     {% if versoes|length > 1 %}
 
-    <nav class="regras-versoes" aria-label="Versões">
+    {% if em_vigor %}
 
-        {% for v in versoes %}
+    <details class="regras-historico">
 
-        <a
-            href="{% url 'regras_versao' v.numero %}"
-            title="{{ v.titulo }}"
-            {% if v.numero == versao.numero %}aria-current="page"{% endif %}
-        >Versão {{ v.numero }}</a>
+        <summary>Versões anteriores ({{ versoes|length|add:"-1" }})</summary>
 
-        {% endfor %}
+        <ul>
+            {% for v in versoes %}{% if not forloop.first %}
+            <li>
+                <a href="{% url 'regras_versao' v.numero %}">
+                    <span class="historico-numero">Versão {{ v.numero }}</span>
+                    <span class="historico-titulo">{{ v.titulo }}</span>
+                    <span class="historico-data">{{ v.criado_em|date:"d/m/Y" }} · {{ v.criado_por.get_username }}</span>
+                </a>
+            </li>
+            {% endif %}{% endfor %}
+        </ul>
 
-    </nav>
+    </details>
+
+    {% else %}
+
+    <p class="regras-aviso-antiga">
+        Versão antiga, só para consulta.
+        <a href="{% url 'regras' %}">Ir para a Versão {{ versoes.0.numero }} (em vigor)</a>
+    </p>
+
+    {% endif %}
 
     {% endif %}
 
@@ -73,6 +89,7 @@ Regras de Negócio
                 <h3>
                     {{ teste.titulo }}
                     {% if teste.tipo %}<span class="regras-tipo">{{ teste.tipo }}</span>{% endif %}
+                    {% if teste.de_versao %}<span class="regras-tipo regras-pendente-anterior">da Versão {{ teste.de_versao }}</span>{% endif %}
                 </h3>
 
                 {% for rotulo, texto in teste.detalhes %}
@@ -151,6 +168,8 @@ Regras de Negócio
                 >
 
                     {% csrf_token %}
+
+                    <input type="hidden" name="voltar" value="{{ versao.numero }}">
 
                     <input
                         type="text"

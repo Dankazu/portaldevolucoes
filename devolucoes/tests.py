@@ -68,7 +68,17 @@ class LoginObrigatorioTests(TestCase):
         resposta = self.client.post(reverse("login"), {
             "username": "maria", "password": "errada",
         })
-        self.assertContains(resposta, "Usuário ou senha incorretos.")
+        # Volta para a tela por redirecionamento (sem "reenviar formulário").
+        self.assertRedirects(
+            resposta, reverse("login"), fetch_redirect_response=False
+        )
+        tela = self.client.get(reverse("login"))
+        self.assertContains(tela, "Usuário ou senha incorretos.")
+        self.assertContains(tela, 'value="maria"')
+        # Ao atualizar de novo, o aviso some.
+        self.assertNotContains(
+            self.client.get(reverse("login")), "Usuário ou senha incorretos."
+        )
 
 
 class ImportarXMLTests(TestCase):
@@ -418,6 +428,35 @@ class RegrasTests(TestCase):
         self.assertContains(resposta, "1 de 2 funcionando")
         self.assertContains(resposta, "Resultados anteriores (1)")
         self.assertEqual(primeira.resultados.first().usuario, self.admin)
+
+    def test_ultima_versao_junta_pendentes(self):
+        self.publicar("Texto 1", "[Novo] Feito\n\n[Novo] Esquecido\n\n[Novo] Quebrou")
+        feito, esquecido, quebrou = TesteRegra.objects.all()
+        for teste, resultado in ((feito, "sim"), (quebrou, "nao")):
+            self.client.post(
+                reverse("registrar_teste_regra", args=[teste.id]),
+                {"resultado": resultado, "observacao": "ok"},
+            )
+        self.publicar("Texto 2", "[Novo] Nova coisa")
+        tela = self.client.get(reverse("regras"))
+        self.assertContains(tela, "Nova coisa")
+        self.assertContains(tela, "Esquecido")
+        self.assertContains(tela, "Quebrou")
+        self.assertNotContains(tela, "<h3>\n                    Feito")
+        self.assertContains(tela, "da Versão 1", count=2)
+        self.assertContains(tela, "Versões anteriores (1)")
+        # Marcar pela versão em vigor volta para ela.
+        resposta = self.client.post(
+            reverse("registrar_teste_regra", args=[esquecido.id]),
+            {"resultado": "sim", "voltar": "2"},
+        )
+        self.assertEqual(
+            resposta["Location"],
+            reverse("regras_versao", args=[2]) + f"#teste-{esquecido.id}",
+        )
+        self.assertNotContains(self.client.get(reverse("regras")), "Esquecido")
+        antiga = self.client.get(reverse("regras_versao", args=[1]))
+        self.assertContains(antiga, "Versão antiga, só para consulta")
 
     def test_recusa_word_invalido(self):
         resposta = self.client.post(reverse("nova_versao_regras"), {

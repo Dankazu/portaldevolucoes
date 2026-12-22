@@ -1,0 +1,20 @@
+{# Nome do usuário no topo; ao clicar, abre as opções. Igual no portal e no admin. #}
+<details class="usuario-menu">
+    <summary aria-label="Opções da conta">
+        <span class="usuario-inicial" aria-hidden="true">{{ user.get_username|first|upper }}</span>
+        <span class="usuario-nome">{{ user.get_username }}</span>
+    </summary>
+    <div class="usuario-opcoes">
+        <a href="/">Portal de Devoluções</a>
+        {% if user.is_staff %}
+        <a href="{% url 'admin:index' %}">Administração</a>
+        {% if user.has_usable_password %}
+        <a href="{% url 'admin:password_change' %}">Alterar senha</a>
+        {% endif %}
+        {% endif %}
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit">Sair</button>
+        </form>
+    </div>
+</details>

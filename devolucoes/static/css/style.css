@@ -149,8 +149,9 @@ a{
     padding:32px;
 }
 
+/* Largura única e centralizada para todas as telas. */
 .conteudo{
-    max-width:1600px;
+    max-width:1280px;
     margin:0 auto;
 }
 
@@ -158,6 +159,8 @@ a{
    para ler e preencher, mesmo em monitores largos. */
 .card-form{
     max-width:760px;
+    margin-left:auto;
+    margin-right:auto;
 }
 
 .conteudo > * + *{
@@ -879,6 +882,7 @@ a.fluxo-card:hover .fluxo-numero{
 
 .regras{
     max-width:960px;
+    margin:0 auto;
 }
 
 .regras .card{
@@ -1333,4 +1337,149 @@ a.fluxo-card:hover .fluxo-numero{
 #foto-status{
     min-height:21px;
     margin:4px 0 14px;
+}
+
+/* ==========================
+   NAVEGAÇÃO: EFEITOS LEVES
+   Entrada suave do conteúdo e retorno ao clicar nos botões.
+========================== */
+
+@media (prefers-reduced-motion: no-preference){
+
+    .conteudo > *{
+        animation:tm-surgir .4s cubic-bezier(.2,.7,.2,1) both;
+    }
+
+    .conteudo > :nth-child(2){ animation-delay:.04s; }
+    .conteudo > :nth-child(3){ animation-delay:.08s; }
+    .conteudo > :nth-child(4){ animation-delay:.12s; }
+    .conteudo > :nth-child(n+5){ animation-delay:.16s; }
+
+    .btn:active{
+        transform:scale(.97);
+    }
+
+    .btn{
+        transition:background .2s, color .2s, opacity .2s, transform .1s;
+    }
+}
+
+/* Selo da versão das regras que está valendo. */
+.selo-vigor{
+    display:inline-block;
+    margin-left:6px;
+    padding:1px 8px;
+    border-radius:999px;
+    background:#ff276d;
+    color:#fff;
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:.02em;
+    vertical-align:middle;
+}
+
+/* Histórico das versões das regras (fechado; abre ao clicar). */
+.regras-historico{
+    margin:0 0 20px;
+}
+
+.regras-historico > summary{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:8px 14px;
+    border:1px solid var(--borda);
+    border-radius:var(--raio);
+    background:var(--branco);
+    font-size:13px;
+    font-weight:500;
+    cursor:pointer;
+    list-style:none;
+}
+
+.regras-historico > summary::-webkit-details-marker{
+    display:none;
+}
+
+.regras-historico > summary::after{
+    content:"";
+    width:6px;
+    height:6px;
+    border-right:1.5px solid currentColor;
+    border-bottom:1.5px solid currentColor;
+    transform:translateY(-2px) rotate(45deg);
+}
+
+.regras-historico[open] > summary::after{
+    transform:translateY(1px) rotate(-135deg);
+}
+
+.regras-historico > summary:hover{
+    border-color:var(--preto);
+}
+
+.regras-historico ul{
+    max-width:720px;
+    margin:10px 0 0;
+    padding:0;
+    border:1px solid var(--borda);
+    border-radius:var(--raio);
+    background:var(--branco);
+    list-style:none;
+    overflow:hidden;
+}
+
+.regras-historico li + li{
+    border-top:1px solid var(--borda);
+}
+
+.regras-historico li a{
+    display:grid;
+    grid-template-columns:86px 1fr auto;
+    align-items:center;
+    gap:12px;
+    padding:12px 16px;
+    color:var(--texto);
+    font-size:13px;
+    text-decoration:none;
+    transition:background .2s;
+}
+
+.regras-historico li a:hover{
+    background:var(--fundo);
+}
+
+.historico-numero{
+    font-weight:600;
+    color:var(--preto);
+}
+
+.historico-data{
+    color:var(--suave);
+    font-size:12px;
+    white-space:nowrap;
+}
+
+@media (max-width: 600px){
+    .regras-historico li a{
+        grid-template-columns:1fr;
+        gap:2px;
+    }
+}
+
+.regras-pendente-anterior{
+    background:#fff0f5;
+    color:#c2185b;
+}
+
+.regras-aviso-antiga{
+    margin:0 0 20px;
+    color:var(--suave);
+    font-size:13px;
+}
+
+.regras-aviso-antiga a{
+    margin-left:6px;
+    color:var(--preto);
+    font-weight:500;
 }
