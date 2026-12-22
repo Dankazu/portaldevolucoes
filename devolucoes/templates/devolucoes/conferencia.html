@@ -74,7 +74,7 @@ Conferência {{ devolucao.codigo_processo }}
                     {{ pecas_caixa }} peça{{ pecas_caixa|pluralize }} nesta caixa
                 </p>
                 {% if pode_bipar %}
-                <button class="btn btn-secundario" type="submit" form="form-bipagem" name="acao" value="encerrar">
+                <button class="btn btn-perigo" type="submit" form="form-bipagem" name="acao" value="encerrar">
                     Encerrar caixa {{ caixa_aberta.etiqueta }}
                 </button>
                 {% endif %}
