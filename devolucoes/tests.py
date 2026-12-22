@@ -1117,7 +1117,7 @@ class ConferenciaBase(FluxoBase):
     def encerrar(self):
         return self.client.post(self.url("bipar_peca"), {"acao": "encerrar"}, follow=True)
 
-    def iniciar(self, caixa="CCG00001"):
+    def iniciar(self, caixa="CCG0000001"):
         self.client.post(self.url("iniciar_conferencia"))
         if caixa:
             self.bipar_cd(caixa)
@@ -1295,49 +1295,65 @@ class CaixasAjusteECegoTests(ConferenciaBase):
         self.assertFalse(conferencia.itens.exists())
 
     def test_caixa_por_caixa(self):
-        conferencia = self.iniciar("ccg00001")   # minúscula vira maiúscula
+        conferencia = self.iniciar("ccg0000001")   # minúscula vira maiúscula
         self.bipar_cd("7799247047281", 2)
 
-        resposta = self.bipar_cd("CCG00002")
-        self.assertContains(resposta, "A caixa CCG00001 ainda está aberta")
+        resposta = self.bipar_cd("CCG0000002")
+        self.assertContains(resposta, "A caixa CCG0000001 ainda está aberta")
 
-        self.assertContains(self.encerrar(), "Caixa CCG00001 encerrada")
-        self.bipar_cd("CCG00002")
+        self.assertContains(self.encerrar(), "Caixa CCG0000001 encerrada")
+        self.bipar_cd("CCG0000002")
         self.bipar_cd("7799247047281")
         self.bipar_cd("7799247047282", 2)
 
         caixas = self.caixas(conferencia)
-        self.assertEqual(caixas["CCG00001"].status, "ENCERRADA")
-        self.assertEqual(caixas["CCG00001"].encerrada_por, self.conferente)
-        self.assertEqual(caixas["CCG00002"].status, "ABERTA")
+        self.assertEqual(caixas["CCG0000001"].status, "ENCERRADA")
+        self.assertEqual(caixas["CCG0000001"].encerrada_por, self.conferente)
+        self.assertEqual(caixas["CCG0000002"].status, "ABERTA")
         self.assertEqual(
             sorted((i.volume.etiqueta, i.sku, i.quantidade_recebida)
                    for i in conferencia.itens.select_related("volume")),
-            [("CCG00001", "84263701", 2), ("CCG00002", "84263701", 1),
-             ("CCG00002", "84263702", 2)],
+            [("CCG0000001", "84263701", 2), ("CCG0000002", "84263701", 1),
+             ("CCG0000002", "84263702", 2)],
         )
 
         # O Operador vê o total por SKU e em que caixas ele está.
         linhas = self.linhas()
         self.assertEqual(linhas["84263701"]["recebida"], 3)
-        self.assertEqual(linhas["84263701"]["caixas"], ["CCG00001", "CCG00002"])
-        self.assertEqual(linhas["84263702"]["caixas"], ["CCG00002"])
+        self.assertEqual(linhas["84263701"]["caixas"], ["CCG0000001", "CCG0000002"])
+        self.assertEqual(linhas["84263702"]["caixas"], ["CCG0000002"])
 
         # Etiqueta já usada não abre de novo; Reabrir continua nela.
         self.encerrar()
-        self.assertContains(self.bipar_cd("CCG00001"), "já foi bipada nesta conferência")
-        self.client.post(self.url("reabrir_caixa", caixas["CCG00001"].id))
+        self.assertContains(self.bipar_cd("CCG0000001"), "já foi bipada nesta conferência")
+        self.client.post(self.url("reabrir_caixa", caixas["CCG0000001"].id))
         self.bipar_cd("7799247047281")
         self.assertEqual(
-            conferencia.itens.get(volume=caixas["CCG00001"]).quantidade_recebida, 3
+            conferencia.itens.get(volume=caixas["CCG0000001"]).quantidade_recebida, 3
         )
 
+    def test_formato_da_etiqueta(self):
+        conferencia = self.iniciar(caixa=None)
+        for invalida in ("CCG00001", "CCG00000001", "CC0000001", "CCGG000001",
+                         "CCG000000A", "C1G0000001", "CCG-000001", "7799247047281X"):
+            with self.subTest(invalida):
+                resposta = self.bipar_cd(invalida)
+                self.assertContains(resposta, "inválida: a etiqueta da caixa tem 3 letras")
+        self.assertFalse(conferencia.volumes.exists())
+        self.assertFalse(conferencia.itens.exists())
+
+        # Só números continua sendo peça (sem caixa aberta, é recusada).
+        self.assertContains(self.bipar_cd("7799247047281"), "Nenhuma caixa aberta")
+
+        self.bipar_cd(" ccg0000001 ")           # espaços e minúsculas: aceita
+        self.assertEqual(conferencia.volumes.get().etiqueta, "CCG0000001")
+
     def test_caixa_vazia_e_descartada_ao_encerrar(self):
-        conferencia = self.iniciar("CCG00009")
+        conferencia = self.iniciar("CCG0000009")
         self.assertContains(self.encerrar(), "estava vazia e foi descartada")
         self.assertFalse(conferencia.volumes.exists())
-        self.bipar_cd("CCG00009")
-        self.assertTrue(conferencia.volumes.filter(etiqueta="CCG00009").exists())
+        self.bipar_cd("CCG0000009")
+        self.assertTrue(conferencia.volumes.filter(etiqueta="CCG0000009").exists())
 
     def test_concluir_encerra_a_caixa_aberta(self):
         conferencia = self.iniciar()
@@ -1353,7 +1369,7 @@ class CaixasAjusteECegoTests(ConferenciaBase):
         self.assertNotIn("linhas", tela.context)
         for texto in ("Físico × XML", "Faturada", "faturada", "Falta", "Ajuste forçado"):
             self.assertNotContains(tela, texto)
-        self.assertContains(tela, "CCG00001")
+        self.assertContains(tela, "CCG0000001")
 
         por_tras = self.client.post(
             self.url("bipar_peca"), {"codigo": "7799247047281"}, HTTP_X_BIPAGEM="1"
@@ -1461,21 +1477,21 @@ class CaixasAjusteECegoTests(ConferenciaBase):
             self.assertEqual(resposta.status_code, 200)
             return len(consultas)
 
-        self.bipar_cd("CCG00000")
+        self.bipar_cd("CCG0000000")
         bipada()
         poucas = bipada()
 
         self.encerrar()
         for n in range(1, 121):
             caixa = VolumeConferencia.objects.create(
-                conferencia=conferencia, etiqueta=f"CCG{n:05d}", aberta_por=self.conferente,
+                conferencia=conferencia, etiqueta=f"CCG{n:07d}", aberta_por=self.conferente,
                 status="ENCERRADA",
             )
             ItemConferencia.objects.create(
                 conferencia=conferencia, volume=caixa, sku="84263701",
                 ean="7799247047281", quantidade_recebida=40,
             )
-        self.bipar_cd("CCG99999")
+        self.bipar_cd("CCG0099999")
         bipada()
         muitas = bipada()
 
@@ -1643,7 +1659,7 @@ class BipagemRapidaTests(FluxoBase):
         self.importar(devolucao, nota([("84263701", 2)], numero))
         self.client.post(reverse("iniciar_conferencia", args=[devolucao.id]))
         url = reverse("bipar_peca", args=[devolucao.id])
-        self.client.post(url, {"codigo": "CCG00001"})
+        self.client.post(url, {"codigo": "CCG0000001"})
         return devolucao, url
 
     def test_conferencia_por_tras_responde_so_a_caixa_atualizada(self):

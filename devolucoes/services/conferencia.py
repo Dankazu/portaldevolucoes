@@ -2,7 +2,7 @@
 (volume/BIN), e comparação com o XML da devolução (seção 11 do descritivo).
 
 Fluxo do Conferente, tudo no mesmo campo do leitor:
-- bipa a etiqueta da caixa (tem letras, ex.: CCG00001): a caixa abre;
+- bipa a etiqueta da caixa (3 letras e 7 números, ex.: CCG0000001): a caixa abre;
 - bipa as peças (EAN, só números): cada leitura soma uma peça na caixa aberta;
 - encerra a caixa e bipa a etiqueta da próxima.
 
@@ -39,7 +39,8 @@ from .comparador import normalizar_sku
 
 QUANTIDADE_MAXIMA_AJUSTE = 9999
 
-_ETIQUETA_VALIDA = re.compile(r"^[A-Z0-9][A-Z0-9._/-]*$")
+# Formato confirmado pelo Dan: 3 letras e 7 números (ex.: CCG0000001).
+_ETIQUETA_VALIDA = re.compile(r"^[A-Z]{3}[0-9]{7}$")
 
 
 class ErroConferencia(Exception):
@@ -51,7 +52,8 @@ def normalizar_codigo(codigo):
 
 
 def eh_etiqueta(codigo):
-    """Etiqueta de caixa tem letra (ex.: CCG00001); EAN é só número."""
+    """Código com letra é etiqueta de caixa (inválida se fugir do formato);
+    só números é EAN de peça."""
 
     return bool(codigo) and not codigo.isdigit()
 
@@ -104,11 +106,11 @@ def abrir_volume(conferencia, etiqueta, usuario):
 
     etiqueta = normalizar_codigo(etiqueta)
 
-    if len(etiqueta) > VolumeConferencia._meta.get_field("etiqueta").max_length:
-        raise ErroConferencia(f"Etiqueta {etiqueta} grande demais.")
-
     if not _ETIQUETA_VALIDA.match(etiqueta):
-        raise ErroConferencia(f"Etiqueta {etiqueta} inválida.")
+        raise ErroConferencia(
+            f"Etiqueta {etiqueta[:30]} inválida: a etiqueta da caixa tem 3 letras "
+            f"e 7 números (ex.: CCG0000001). Nada foi registrado."
+        )
 
     with transaction.atomic():
 
@@ -231,7 +233,7 @@ def bipar(conferencia, ean):
                 raise ErroConferencia("Esta conferência já foi concluída.")
 
             raise ErroConferencia(
-                "Nenhuma caixa aberta. Bipe primeiro a etiqueta da caixa (ex.: CCG00001)."
+                "Nenhuma caixa aberta. Bipe primeiro a etiqueta da caixa (ex.: CCG0000001)."
             )
 
         somou = ItemConferencia.objects.filter(

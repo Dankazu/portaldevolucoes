@@ -970,7 +970,7 @@ class ConferenciaFisica(models.Model):
 
 class VolumeConferencia(models.Model):
     """Caixa (volume/BIN) da conferência: o Conferente bipa a etiqueta
-    (ex.: CCG00001), bipa as peças até lotar e encerra antes de abrir a
+    (ex.: CCG0000001), bipa as peças até lotar e encerra antes de abrir a
     próxima. Serve para achar em que caixa está uma divergência."""
 
     ABERTA = "ABERTA"

@@ -219,7 +219,7 @@ def iniciar_conferencia(request, devolucao_id):
 
             messages.success(
                 request,
-                "Conferência iniciada. Bipe a etiqueta da primeira caixa (ex.: CCG00001)."
+                "Conferência iniciada. Bipe a etiqueta da primeira caixa (ex.: CCG0000001)."
             )
 
     return redirect("conferencia", devolucao_id=devolucao.id)
