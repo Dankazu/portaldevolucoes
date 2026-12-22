@@ -37,14 +37,37 @@
 {{ block.super }}
 {% if has_permission %}{% include '_menu.html' %}{% endif %}
 <script>
-    // Celular: botão "Filtros" abre e fecha a lista de filtros.
+    // Botão "Filtros": mostra quantos estão em uso e, no celular, abre/fecha a lista.
     (function () {
         const botao = document.querySelector(".filtros-botao");
-        if (!botao) return;
+        const caixa = document.getElementById("changelist-filter");
+        if (!botao || !caixa) return;
+        const ativos = caixa.querySelectorAll("details.filtro-pill.filtro-ativo").length;
+        const contador = botao.querySelector(".filtros-contador");
+        if (ativos) {
+            contador.textContent = ativos;
+            contador.hidden = false;
+            botao.setAttribute("aria-label", "Filtros (" + ativos + " em uso)");
+        }
         botao.addEventListener("click", function () {
-            const caixa = document.getElementById("changelist-filter");
             const aberto = caixa.classList.toggle("aberto");
             botao.setAttribute("aria-expanded", aberto ? "true" : "false");
+        });
+    })();
+
+    // Legenda ao segurar o dedo (no computador ela aparece ao passar o mouse).
+    (function () {
+        let tempo = null;
+        document.addEventListener("touchstart", function (e) {
+            const alvo = e.target.closest("[data-legenda]");
+            if (!alvo) return;
+            tempo = setTimeout(function () {
+                alvo.classList.add("legenda-visivel");
+                setTimeout(function () { alvo.classList.remove("legenda-visivel"); }, 1800);
+            }, 450);
+        }, { passive: true });
+        ["touchend", "touchmove", "touchcancel"].forEach(function (nome) {
+            document.addEventListener(nome, function () { clearTimeout(tempo); }, { passive: true });
         });
     })();
 </script>

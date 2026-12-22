@@ -18,9 +18,6 @@
   {% if cl.has_filters %}
   <search id="changelist-filter" aria-labelledby="changelist-filter-header">
     <h2 id="changelist-filter-header">Filtros</h2>
-    <button type="button" class="filtros-botao" aria-expanded="false" aria-controls="filtros-lista">
-      Filtros{% if cl.has_active_filters %} <span class="filtros-contador">em uso</span>{% endif %}
-    </button>
     <div class="filtros-lista" id="filtros-lista">
       {% for spec in cl.filter_specs %}{% admin_list_filter cl spec %}{% endfor %}
       {% if cl.has_active_filters %}
@@ -32,3 +29,24 @@
 {% endblock %}
 
 {% block search %}{% endblock %}
+
+{# Na linha do título: "+ Adicionar" e "Filtros", sempre no mesmo padrão, com legenda. #}
+{% block object-tools-items %}
+  {% if has_add_permission %}
+  <li>
+    {% url cl.opts|admin_urlname:'add' as add_url %}
+    <a href="{% add_preserved_filters add_url is_popup to_field %}" class="addlink botao-adicionar"
+       aria-label="Adicionar {{ cl.opts.verbose_name|lower }}" data-legenda="Adicionar {{ cl.opts.verbose_name|lower }}">
+      <span class="botao-adicionar-texto">Adicionar</span>
+    </a>
+  </li>
+  {% endif %}
+  {% if cl.has_filters %}
+  <li class="filtros-item">
+    <button type="button" class="filtros-botao" aria-expanded="false" aria-controls="filtros-lista"
+            data-legenda="Mostrar ou esconder os filtros">
+      Filtros<span class="filtros-contador" hidden></span>
+    </button>
+  </li>
+  {% endif %}
+{% endblock %}

@@ -807,55 +807,203 @@ ul.errorlist li{
     color:#000;
 }
 
-/* Celular: filtros recolhidos num botão "Filtros". */
+/* Linha do título: "+ Adicionar" e "Filtros" lado a lado, à direita. */
+#content .object-tools{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin:0;
+    padding:0;
+}
+
+#content .object-tools li{
+    display:block;
+    margin:0;
+}
+
+#content .object-tools a.botao-adicionar,
+.filtros-botao{
+    position:relative;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    height:38px;
+    padding:0 14px;
+    border-radius:6px;
+    font-family:inherit;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:0;
+    text-transform:none;
+    line-height:1;
+    cursor:pointer;
+}
+
+#content .object-tools a.botao-adicionar{
+    border:1px solid #000;
+    background:#000;
+    background-image:none;
+    color:#fff;
+}
+
+#content .object-tools a.botao-adicionar::before{
+    content:"+";
+    font-size:18px;
+    font-weight:400;
+    line-height:1;
+}
+
+#content .object-tools a.botao-adicionar:hover{
+    background:#333;
+}
+
+.filtros-botao{
+    display:none;
+    border:1px solid #000;
+    background:#fff;
+    color:#000;
+}
+
+.filtros-botao::before{
+    content:"";
+    width:14px;
+    height:10px;
+    background:
+        linear-gradient(currentColor,currentColor) 0 0/14px 1.6px no-repeat,
+        linear-gradient(currentColor,currentColor) 2px 4px/10px 1.6px no-repeat,
+        linear-gradient(currentColor,currentColor) 4px 8px/6px 1.6px no-repeat;
+}
+
+.filtros-botao[aria-expanded="true"]{
+    background:#000;
+    color:#fff;
+}
+
+.filtros-contador{
+    display:inline-grid;
+    place-items:center;
+    min-width:18px;
+    height:18px;
+    padding:0 5px;
+    border-radius:999px;
+    background:#ff276d;
+    color:#fff;
+    font-size:11px;
+}
+
+.filtros-contador[hidden]{
+    display:none;
+}
+
+/* Legenda: ao passar o mouse, com o teclado ou ao segurar o dedo. */
+[data-legenda]::after{
+    content:attr(data-legenda);
+    position:absolute;
+    top:calc(100% + 8px);
+    right:0;
+    z-index:60;
+    padding:6px 10px;
+    border-radius:6px;
+    background:#000;
+    color:#fff;
+    font-size:12px;
+    font-weight:400;
+    white-space:nowrap;
+    opacity:0;
+    transform:translateY(-4px);
+    transition:opacity .15s, transform .15s;
+    pointer-events:none;
+}
+
+[data-legenda]:hover::after,
+[data-legenda]:focus-visible::after,
+[data-legenda].legenda-visivel::after{
+    opacity:1;
+    transform:none;
+}
+
+@media (hover: none){
+    [data-legenda]:hover::after{
+        opacity:0;
+    }
+
+    [data-legenda].legenda-visivel::after{
+        opacity:1;
+    }
+}
+
+/* Celular: título em cima; "+" e "Filtros" à direita na linha de baixo;
+   filtros recolhidos até tocar em "Filtros". */
 @media (max-width: 767px){
-    #changelist-filter .filtros-botao{
-        display:inline-flex;
+    /* Título à esquerda e botões à direita, na mesma linha. */
+    #content > .titles-and-tools{
+        display:flex;
+        flex-direction:row;
+        flex-wrap:nowrap;
         align-items:center;
-        gap:8px;
-        height:40px;
-        padding:0 16px;
-        border:1px solid #000;
-        border-radius:6px;
-        background:#fff;
-        color:#000;
-        font:inherit;
-        font-size:13px;
-        font-weight:600;
-        cursor:pointer;
+        gap:10px;
+        margin-bottom:16px;
     }
 
-    #changelist-filter .filtros-botao::before{
-        content:"";
-        width:14px;
-        height:10px;
-        background:
-            linear-gradient(currentColor,currentColor) 0 0/14px 1.6px no-repeat,
-            linear-gradient(currentColor,currentColor) 2px 4px/10px 1.6px no-repeat,
-            linear-gradient(currentColor,currentColor) 4px 8px/6px 1.6px no-repeat;
+    #content > .titles-and-tools .titles{
+        flex:1;
+        min-width:0;
+        text-align:left;
     }
 
-    #changelist-filter .filtros-botao[aria-expanded="true"]{
-        background:#000;
-        color:#fff;
+    #content > .titles-and-tools h1{
+        margin:0;
+        text-align:left;
     }
 
-    .filtros-contador{
-        padding:1px 8px;
-        border-radius:999px;
-        background:#ff276d;
-        color:#fff;
-        font-size:11px;
+    #content > .titles-and-tools .object-tools{
+        flex:none;
+        margin-bottom:0;
+    }
+
+    /* Busca: o "0 resultado (1 total)" vai para a linha de baixo. */
+    #changelist #toolbar #changelist-search > div{
+        flex-wrap:wrap;
+    }
+
+    #changelist #toolbar #changelist-search .quiet{
+        flex-basis:100%;
+        margin:4px 0 0;
+    }
+
+    #content .object-tools{
+        margin-left:auto;
+    }
+
+    .filtros-botao{
+        display:inline-flex;
+    }
+
+    #content .object-tools a.botao-adicionar{
+        width:38px;
+        padding:0;
+    }
+
+    .botao-adicionar-texto{
+        position:absolute;
+        width:1px;
+        height:1px;
+        overflow:hidden;
+        clip:rect(0 0 0 0);
     }
 
     #changelist-filter .filtros-lista{
         display:none;
         width:100%;
-        margin-top:10px;
     }
 
     #changelist-filter.aberto .filtros-lista{
         display:flex;
+    }
+
+    #changelist-filter:not(.aberto){
+        margin:0;
     }
 }
 
