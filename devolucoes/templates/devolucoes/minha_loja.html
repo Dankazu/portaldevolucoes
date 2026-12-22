@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% load portal %}
+
+{% block title %}
+{% if administrador %}Todas as lojas{% else %}Minha loja{% endif %}
+{% endblock %}
+
+{% block content %}
+
+<div class="page-title">
+
+    <h1>{% if administrador %}Todas as lojas{% elif loja %}{{ loja }}{% else %}Minha loja{% endif %}</h1>
+
+    <p>
+        {% if administrador %}
+        Solicitações e devoluções de todas as lojas (as 200 mais recentes de cada).
+        {% else %}
+        Solicitações e devoluções da sua loja.
+        {% endif %}
+    </p>
+
+</div>
+
+<div class="card">
+
+    <h2>Solicitações</h2>
+
+    {% if solicitacoes %}
+    <div class="tabela-rolagem">
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>Código</th>
+                {% if administrador %}<th>Loja</th>{% endif %}
+                <th>Motivo</th>
+                <th>Status</th>
+                <th>Criada em</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for solicitacao in solicitacoes %}
+            <tr>
+                <td>
+                    {% if solicitacao.status == "ABERTA" %}
+                    <a href="{% url 'adicionar_item_solicitacao' solicitacao.id %}">{{ solicitacao.codigo }}</a>
+                    {% else %}
+                    <a href="{% url 'visualizar_solicitacao' solicitacao.id %}">{{ solicitacao.codigo }}</a>
+                    {% endif %}
+                </td>
+                {% if administrador %}<td>{{ solicitacao.loja }}</td>{% endif %}
+                <td>{{ solicitacao.get_motivo_display }}</td>
+                <td>{% selo_status solicitacao.status solicitacao.get_status_display %}</td>
+                <td>{{ solicitacao.criado_em|date:"d/m/Y H:i" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p>Nenhuma solicitação.</p>
+    {% endif %}
+
+</div>
+
+<div class="card">
+
+    <h2>Devoluções</h2>
+
+    {% if devolucoes %}
+    <div class="tabela-rolagem">
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>Código</th>
+                {% if administrador %}<th>Loja</th>{% endif %}
+                <th>Tipo</th>
+                <th>Status</th>
+                <th>Criada em</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for devolucao in devolucoes %}
+            <tr>
+                <td><a href="{% url 'visualizar_devolucao' devolucao.id %}">{{ devolucao.codigo_processo }}</a></td>
+                {% if administrador %}<td>{{ devolucao.loja }}</td>{% endif %}
+                <td>{{ devolucao.get_tipo_display }}</td>
+                <td>{% selo_status devolucao.status devolucao.get_status_display %}</td>
+                <td>{{ devolucao.criado_em|date:"d/m/Y H:i" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p>Nenhuma devolução.</p>
+    {% endif %}
+
+</div>
+
+{% endblock %}

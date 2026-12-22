@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Nova Devolução
+{% endblock %}
+
+{% block content %}
+
+<div class="card card-form">
+
+    <div class="page-title">
+
+        <h1>Nova Devolução</h1>
+
+        <p>Registro manual, sem passar pela aprovação de uma solicitação.</p>
+
+    </div>
+
+    <form method="post">
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <button class="btn" type="submit">Criar Devolução</button>
+
+    </form>
+
+</div>
+
+{% endblock %}

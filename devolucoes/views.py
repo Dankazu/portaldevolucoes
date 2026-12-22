@@ -144,7 +144,10 @@ def home(request):
     )
 
 
+@somente_administrador
 def nova_devolucao(request):
+    """Devolução registrada à mão, sem passar pela aprovação de uma
+    solicitação: por isso só o administrador pode."""
 
     if request.method == "POST":
 
@@ -160,18 +163,29 @@ def nova_devolucao(request):
 
             devolucao.criado_por = request.user
 
-            devolucao.save()
+            try:
 
-            solicitacao.status = "EM_ANALISE"
+                with transaction.atomic():
+                    devolucao.save()
 
-            solicitacao.save()
+            except IntegrityError:
 
-            messages.success(
-                request,
-                f"Solicitação {solicitacao.codigo} enviada para análise."
-            )
+                messages.error(
+                    request,
+                    "Outra devolução foi criada ao mesmo tempo. Tente novamente."
+                )
 
-            return redirect("/")
+            else:
+
+                messages.success(
+                    request,
+                    f"Devolução {devolucao.codigo_processo} criada."
+                )
+
+                return redirect(
+                    "visualizar_devolucao",
+                    devolucao_id=devolucao.id
+                )
 
     else:
 
@@ -287,7 +301,10 @@ def analisar_divergencias(request):
         }
     )
 
+@somente_administrador
 def importar_produtos_view(request):
+    """A base de produtos é a mesma para todas as lojas: só o administrador
+    atualiza."""
 
     resultado = None
 
@@ -640,6 +657,36 @@ def finalizar_solicitacao(
     )
 
     return redirect("home")
+
+
+def minha_loja(request):
+    """Solicitações e devoluções da loja do usuário (o administrador vê
+    as de todas as lojas)."""
+
+    avisar_sem_loja(request)
+
+    solicitacoes = (
+        solicitacoes_visiveis(request.user)
+        .select_related("loja")
+        .order_by("-criado_em")[:200]
+    )
+
+    devolucoes = (
+        devolucoes_visiveis(request.user)
+        .select_related("loja")
+        .order_by("-criado_em")[:200]
+    )
+
+    return render(
+        request,
+        "devolucoes/minha_loja.html",
+        {
+            "loja": loja_do_usuario(request.user),
+            "administrador": eh_administrador(request.user),
+            "solicitacoes": solicitacoes,
+            "devolucoes": devolucoes,
+        }
+    )
 
 
 def solicitacoes_em_analise(request):

@@ -784,3 +784,92 @@ class VisaoDeLojaTests(TestCase):
         tela = self.client.get(reverse("admin:auth_user_change", args=[self.ana.id]))
         self.assertContains(tela, "Loja do usuário")
         self.assertContains(self.client.get(reverse("admin:auth_user_changelist")), "Loja A")
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class CorrecoesTests(TestCase):
+    """Nova devolução manual, Importar Produtos e a tela Minha loja."""
+
+    def setUp(self):
+        self.loja_a = Loja.objects.create(numero_loja="10", nome_loja="Loja A")
+        self.loja_b = Loja.objects.create(numero_loja="20", nome_loja="Loja B")
+        self.admin = User.objects.create_superuser("chefe", password="x")
+        self.ana = User.objects.create_user("ana", password="x")
+        PerfilUsuario.objects.create(usuario=self.ana, loja=self.loja_a)
+
+    def test_nova_devolucao_manual_funciona_para_admin(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse("nova_devolucao")).status_code, 200)
+        resposta = self.client.post(reverse("nova_devolucao"), {
+            "tipo": "DEVLOG", "loja": self.loja_a.id,
+            "data_solicitacao": "2026-12-22", "motivo": "Teste",
+        })
+        devolucao = Devolucao.objects.get()
+        self.assertEqual(devolucao.codigo_processo, "DEVLOG-0001")
+        self.assertEqual(devolucao.criado_por, self.admin)
+        self.assertRedirects(
+            resposta, reverse("visualizar_devolucao", args=[devolucao.id])
+        )
+
+    def test_nova_devolucao_manual_nao_e_para_loja(self):
+        self.client.force_login(self.ana)
+        resposta = self.client.post(reverse("nova_devolucao"), {
+            "tipo": "DEVLOG", "loja": self.loja_a.id,
+            "data_solicitacao": "2026-12-22", "motivo": "Teste",
+        })
+        self.assertRedirects(resposta, reverse("home"))
+        self.assertFalse(Devolucao.objects.exists())
+
+    def test_importar_produtos_so_admin(self):
+        from openpyxl import Workbook
+
+        livro = Workbook()
+        livro.active.append(["SKU", "EAN", "FAMILIA"])
+        livro.active.append(["1", "2", "Acessórios"])
+        conteudo = io.BytesIO()
+        livro.save(conteudo)
+
+        self.client.force_login(self.ana)
+        self.assertRedirects(self.client.get(reverse("importar_produtos")), reverse("home"))
+        self.client.post(reverse("importar_produtos"), {
+            "arquivo": SimpleUploadedFile("p.xlsx", conteudo.getvalue())
+        })
+        self.assertFalse(Produto.objects.exists())
+        self.assertNotContains(self.client.get(reverse("home")), "/produtos/importar/")
+
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse("importar_produtos")).status_code, 200)
+        self.assertContains(self.client.get(reverse("home")), "/produtos/importar/")
+
+    def test_minha_loja_lista_so_a_propria_loja(self):
+        for loja, codigo, dev in (
+            (self.loja_a, "SOL-00001", "DEVLOG-0001"),
+            (self.loja_b, "SOL-00002", "DEVLOG-0002"),
+        ):
+            SolicitacaoDevolucao.objects.create(
+                codigo=codigo, loja=loja, motivo="ENXOVAL", criado_por=self.admin,
+            )
+            Devolucao.objects.create(
+                codigo_processo=dev, tipo="DEVLOG", loja=loja,
+                data_solicitacao="2026-12-21", criado_por=self.admin,
+            )
+
+        self.client.force_login(self.ana)
+        tela = self.client.get(reverse("minha_loja"))
+        self.assertContains(tela, "SOL-00001")
+        self.assertContains(tela, "DEVLOG-0001")
+        self.assertNotContains(tela, "SOL-00002")
+        self.assertNotContains(tela, "DEVLOG-0002")
+        self.assertContains(self.client.get(reverse("home")), "Minha loja")
+
+        self.client.force_login(self.admin)
+        tela = self.client.get(reverse("minha_loja"))
+        self.assertContains(tela, "SOL-00002")
+        self.assertContains(tela, "DEVLOG-0002")
+
+    def test_minha_loja_sem_loja(self):
+        solto = User.objects.create_user("solto", password="x")
+        self.client.force_login(solto)
+        tela = self.client.get(reverse("minha_loja"))
+        self.assertContains(tela, "Nenhuma solicitação")
+        self.assertContains(tela, "não está ligado a uma loja")

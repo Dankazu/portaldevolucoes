@@ -60,6 +60,16 @@
         </a>
 
         <a
+            href="{% url 'minha_loja' %}"
+            class="menu-item"
+            {% if request.path == '/loja/' %}aria-current="page"{% endif %}
+        >
+            <svg class="menu-icone" aria-hidden="true"><use href="#i-devolucao"></use></svg>
+            <span class="menu-texto">{% if user.is_superuser %}Todas as lojas{% else %}Minha loja{% endif %}</span>
+        </a>
+
+        {% if user.is_superuser %}
+        <a
             href="/produtos/importar/"
             class="menu-item"
             {% if request.path == '/produtos/importar/' %}aria-current="page"{% endif %}
@@ -67,6 +77,7 @@
             <svg class="menu-icone" aria-hidden="true"><use href="#i-importar"></use></svg>
             <span class="menu-texto">Importar Produtos</span>
         </a>
+        {% endif %}
 
         <a
             href="/devolucoes/divergencias/"

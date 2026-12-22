@@ -102,6 +102,7 @@ TODOMODA | Portal de Devoluções
 
     <div class="cards">
 
+        {% if user.is_superuser %}
         <a
             class="card"
             href="/produtos/importar/"
@@ -113,6 +114,7 @@ TODOMODA | Portal de Devoluções
                 Atualização de SKU, EAN e Família.
             </p>
         </a>
+        {% endif %}
 
 {% if user.is_staff %}
         <a

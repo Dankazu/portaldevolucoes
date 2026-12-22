@@ -68,6 +68,12 @@ urlpatterns = [
     ),
 
     path(
+        "loja/",
+        views.minha_loja,
+        name="minha_loja"
+    ),
+
+    path(
         "solicitacoes/analise/",
         views.solicitacoes_em_analise,
         name="solicitacoes_em_analise"
