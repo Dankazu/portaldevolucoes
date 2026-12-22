@@ -12,258 +12,171 @@
         {{ solicitacao.codigo }}
     </h1>
 
-    <br>
+    <dl class="dados">
 
-    <p>
-        <strong>Loja:</strong>
-        {{ solicitacao.loja }}
-    </p>
+        <div>
+            <dt>Loja</dt>
+            <dd>{{ solicitacao.loja }}</dd>
+        </div>
 
-    <p>
-        <strong>Motivo:</strong>
-        {{ solicitacao.get_motivo_display }}
-    </p>
+        <div>
+            <dt>Motivo</dt>
+            <dd>{{ solicitacao.get_motivo_display }}</dd>
+        </div>
 
-    <p>
-        <strong>Status:</strong>
-        {{ solicitacao.get_status_display }}
-    </p>
+        <div>
+            <dt>Status</dt>
+            <dd>{{ solicitacao.get_status_display }}</dd>
+        </div>
 
-    {% if solicitacao.observacao %}
+        {% if solicitacao.observacao %}
 
-    <p>
-        <strong>Observação:</strong>
-        {{ solicitacao.observacao }}
-    </p>
+        <div>
+            <dt>Observação</dt>
+            <dd>{{ solicitacao.observacao }}</dd>
+        </div>
 
-    {% endif %}
+        {% endif %}
+
+    </dl>
 
 </div>
-
-<br>
 
 <div class="card">
 
     <h2>
-
         Itens da Solicitação
-
     </h2>
 
-    <br>
+    <div class="tabela-rolagem">
 
-    <table
-        style="
-            width:100%;
-            border-collapse:collapse;
-            table-layout:fixed;
-        "
-    >
+        <table class="tabela">
 
-        <thead>
+            <thead>
 
-            <tr>
+                <tr>
+                    <th>SKU</th>
+                    <th>EAN</th>
+                    <th>Família</th>
+                    <th class="centro">Quantidade</th>
+                    <th class="centro">Foto</th>
+                </tr>
 
-                <th style="text-align:center;">
-                    SKU
-                </th>
+            </thead>
 
-                <th style="text-align:center;">
-                    EAN
-                </th>
+            <tbody>
 
-                <th style="text-align:center;">
-                    Família
-                </th>
+                {% for item in itens %}
 
-                <th style="text-align:center;">
-                    Quantidade
-                </th>
+                <tr>
 
-                <th style="text-align:center;">
-                    Foto
-                </th>
+                    <td>
+                        {{ item.produto.sku }}
+                    </td>
 
-            </tr>
+                    <td>
+                        {{ item.produto.ean }}
+                    </td>
 
-        </thead>
+                    <td>
+                        {{ item.produto.familia }}
+                    </td>
 
-        <tbody>
+                    <td class="numero">
+                        {{ item.quantidade }}
+                    </td>
 
-            {% for item in itens %}
+                    <td class="centro">
 
-            <tr>
+                        {% if item.fotos.exists %}
 
-                <td
-                    style="
-                        text-align:center;
-                        vertical-align:middle;
-                        padding:12px;
-                    "
-                >
-                    {{ item.produto.sku }}
-                </td>
-
-                <td
-                    style="
-                        text-align:center;
-                        vertical-align:middle;
-                        padding:12px;
-                    "
-                >
-                    {{ item.produto.ean }}
-                </td>
-
-                <td
-                    style="
-                        text-align:center;
-                        vertical-align:middle;
-                        padding:12px;
-                    "
-                >
-                    {{ item.produto.familia }}
-                </td>
-
-                <td
-                    style="
-                        text-align:center;
-                        vertical-align:middle;
-                        font-weight:bold;
-                        padding:12px;
-                    "
-                >
-                    {{ item.quantidade }}
-                </td>
-
-                <td
-                    style="
-                        text-align:center;
-                        vertical-align:middle;
-                        padding:12px;
-                    "
-                >
-
-                    {% if item.fotos.exists %}
-
-                        {% for foto in item.fotos.all %}
+                            {% for foto in item.fotos.all %}
 
                             <a
                                 href="{{ foto.foto.url }}"
                                 target="_blank"
                             >
-
                                 <img
+                                    class="foto-mini"
                                     src="{{ foto.foto.url }}"
                                     alt="Foto"
-                                    style="
-                                        width:60px;
-                                        height:60px;
-                                        object-fit:cover;
-                                        border-radius:6px;
-                                        border:1px solid #ddd;
-                                        display:block;
-                                        margin:auto;
-                                    "
                                 >
-
                             </a>
 
-                        {% endfor %}
+                            {% endfor %}
 
-                    {% else %}
+                        {% else %}
 
-                        <span
-                            style="
-                                color:#999;
-                                font-size:12px;
-                            "
-                        >
+                        <span class="texto-suave">
                             Sem foto
                         </span>
 
-                    {% endif %}
+                        {% endif %}
 
-                </td>
+                    </td>
 
-            </tr>
+                </tr>
 
-            {% empty %}
+                {% empty %}
 
-            <tr>
+                <tr>
 
-                <td
-                    colspan="5"
-                    style="
-                        text-align:center;
-                        padding:20px;
-                    "
-                >
+                    <td
+                        colspan="5"
+                        class="vazio"
+                    >
+                        Nenhum item encontrado.
+                    </td>
 
-                    Nenhum item encontrado.
+                </tr>
 
-                </td>
+                {% endfor %}
 
-            </tr>
+            </tbody>
 
-            {% endfor %}
+        </table>
 
-        </tbody>
-
-    </table>
+    </div>
 
 </div>
 
 {% if user.is_superuser and solicitacao.status == 'EM_ANALISE' %}
 
-<br>
+<div class="card">
 
-<div
-    class="card"
-    style="
-        padding:20px;
-    "
->
+    <div class="acoes">
 
-    <div
-        style="
-            display:flex;
-            gap:12px;
-            align-items:center;
-        "
-    >
-
-    <form
-        method="post"
-        action="{% url 'aprovar_solicitacao' solicitacao.id %}"
-    >
-
-        {% csrf_token %}
-
-        <button
-            type="submit"
-            class="btn"
+        <form
+            method="post"
+            action="{% url 'aprovar_solicitacao' solicitacao.id %}"
         >
-            Aprovar
-        </button>
 
-    </form>
+            {% csrf_token %}
 
-    <form
-        method="post"
-        action="{% url 'reprovar_solicitacao' solicitacao.id %}"
-    >
+            <button
+                type="submit"
+                class="btn"
+            >
+                Aprovar
+            </button>
 
-        {% csrf_token %}
+        </form>
 
-        <button
-            type="submit"
-            class="btn"
-            style="background:#c62828;"
+        <form
+            method="post"
+            action="{% url 'reprovar_solicitacao' solicitacao.id %}"
         >
-            Reprovar
-        </button>
 
-    </form>
+            {% csrf_token %}
+
+            <button
+                type="submit"
+                class="btn btn-perigo"
+            >
+                Reprovar
+            </button>
+
+        </form>
 
     </div>
 

@@ -8,27 +8,27 @@ Anexar Foto
 
 <div class="card">
 
-    <h1>Anexar Foto</h1>
+    <div class="page-title">
 
-    <br>
+        <h1>Anexar Foto</h1>
 
-    <p>
+        <p>Foto do produto devolvido. Fotos grandes são reduzidas antes do envio.</p>
 
-        <strong>SKU:</strong>
+    </div>
 
-        {{ item.produto.sku }}
+    <dl class="dados">
 
-    </p>
+        <div>
+            <dt>SKU</dt>
+            <dd>{{ item.produto.sku }}</dd>
+        </div>
 
-    <p>
+        <div>
+            <dt>EAN</dt>
+            <dd>{{ item.produto.ean }}</dd>
+        </div>
 
-        <strong>EAN:</strong>
-
-        {{ item.produto.ean }}
-
-    </p>
-
-    <br>
+    </dl>
 
     <form
         method="post"
@@ -36,6 +36,8 @@ Anexar Foto
     >
 
         {% csrf_token %}
+
+        <label for="foto" class="rotulo-foto">Foto</label>
 
         <input
             type="file"
@@ -45,9 +47,7 @@ Anexar Foto
             required
         >
 
-        <p id="foto-status" role="status"></p>
-
-        <br>
+        <p id="foto-status" class="texto-suave" role="status"></p>
 
         <button
             class="btn"

@@ -92,7 +92,8 @@ ROOT_URLCONF = 'sistema_devolucao.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        # Tema TODOMODA do /admin/ (precisa vir antes do tema padrão do Django).
+        'DIRS': [BASE_DIR / 'devolucoes' / 'templates_admin'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [

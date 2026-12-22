@@ -1,0 +1,24 @@
+{% load static %}
+{# Ícone do navegador e prévia do link (WhatsApp, Teams, e-mail). #}
+{# As redes exigem endereço completo da imagem, por isso o domínio vem da requisição. #}
+{% with site=request.scheme|add:"://"|add:request.get_host %}
+    <meta name="description" content="Portal de Devoluções TODOMODA: solicitações, aprovações e conferência das devoluções das lojas.">
+    <meta name="theme-color" content="#000000">
+
+    <link rel="icon" href="{% static 'img/icones/favicon.ico' %}" sizes="48x48">
+    <link rel="icon" href="{% static 'img/icones/favicon.svg' %}" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{% static 'img/icones/apple-touch-icon.png' %}">
+
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:site_name" content="TODOMODA">
+    <meta property="og:title" content="Portal de Devoluções | TODOMODA">
+    <meta property="og:description" content="Solicitações, aprovações e conferência das devoluções das lojas.">
+    <meta property="og:url" content="{{ site }}/">
+    <meta property="og:image" content="{{ site }}{% static 'img/compartilhar-portal.jpg' %}">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="TODOMODA - Portal de Devoluções">
+    <meta name="twitter:card" content="summary_large_image">
+{% endwith %}

@@ -6,123 +6,6 @@
 
 {% block content %}
 
-<style>
-    .central-devolucao {
-        max-width: 1100px;
-        margin: 0 auto;
-        font-size: 13px;
-    }
-
-    .central-devolucao .card {
-        margin-bottom: 14px;
-        padding: 16px;
-    }
-
-    .central-devolucao h1 {
-        font-size: 19px;
-        margin-bottom: 6px;
-    }
-
-    .central-devolucao h2 {
-        font-size: 16px;
-        margin-bottom: 12px;
-    }
-
-    .central-devolucao p {
-        font-size: 13px;
-        margin-bottom: 7px;
-    }
-
-    .central-devolucao .tabela-container {
-        width: 100%;
-        overflow-x: auto;
-    }
-
-    .central-devolucao table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 13px;
-    }
-
-    .central-devolucao th,
-    .central-devolucao td {
-        padding: 8px 10px;
-        border-bottom: 1px solid #eee;
-        text-align: left;
-        vertical-align: middle;
-    }
-
-    .central-devolucao th {
-        font-weight: 700;
-        background: #f8f8f8;
-    }
-
-    .central-devolucao .centro {
-        text-align: center;
-    }
-
-    .central-devolucao .acoes {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        flex-wrap: wrap;
-    }
-
-    .central-devolucao .acoes form {
-        margin: 0;
-    }
-
-    .central-devolucao .btn {
-        display: inline-block;
-        padding: 8px 14px;
-        font-size: 12px;
-        text-decoration: none;
-        white-space: nowrap;
-    }
-
-    .central-devolucao .cabecalho-secao {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin-bottom: 12px;
-    }
-
-    .central-devolucao .cabecalho-secao h2 {
-        margin: 0;
-    }
-
-    .central-devolucao .status-ok {
-        color: #16803c;
-        font-weight: 700;
-    }
-
-    .central-devolucao .status-erro {
-        color: #c62828;
-        font-weight: 700;
-    }
-
-    .central-devolucao .status-pendente {
-        color: #956000;
-        font-weight: 700;
-    }
-
-    @media (max-width: 600px) {
-        .central-devolucao .card {
-            padding: 12px;
-        }
-
-        .central-devolucao table {
-            min-width: 600px;
-        }
-
-        .central-devolucao .acoes {
-            width: 100%;
-        }
-    }
-</style>
-
 <div class="central-devolucao">
 
     <!-- DADOS DA DEVOLUÇÃO -->
@@ -131,7 +14,7 @@
 
         <h1>{{ devolucao.codigo_processo }}</h1>
 
-        <p>Central da Devolução</p>
+        <p class="texto-suave">Central da Devolução</p>
 
         <p>
             <strong>Tipo:</strong>
@@ -165,7 +48,7 @@
 
         <div class="tabela-container">
 
-            <table>
+            <table class="tabela">
 
                 <thead>
                     <tr>
@@ -221,7 +104,7 @@
 
     <div class="card">
 
-        <div class="cabecalho-secao">
+        <div class="card-cabecalho">
 
             <h2>XMLs Importados</h2>
 
@@ -265,7 +148,7 @@
 
         <div class="tabela-container">
 
-            <table>
+            <table class="tabela">
 
                 <thead>
                     <tr>
@@ -326,7 +209,7 @@
 
         <div class="tabela-container">
 
-            <table>
+            <table class="tabela">
 
                 <thead>
                     <tr>

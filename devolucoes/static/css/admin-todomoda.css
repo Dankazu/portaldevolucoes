@@ -1,0 +1,212 @@
+/* Tema TODOMODA para o /admin/ do Django.
+   Troca as cores azuis padrão pelo preto e branco do portal.
+   O tema fica sempre claro, igual às outras telas. */
+
+@font-face{
+    font-family:"Poppins";
+    src:url("../fonts/poppins-400.woff2") format("woff2");
+    font-weight:400;
+    font-display:swap;
+}
+
+@font-face{
+    font-family:"Poppins";
+    src:url("../fonts/poppins-600.woff2") format("woff2");
+    font-weight:600;
+    font-display:swap;
+}
+
+@font-face{
+    font-family:"Poppins";
+    src:url("../fonts/poppins-700.woff2") format("woff2");
+    font-weight:700;
+    font-display:swap;
+}
+
+:root,
+html[data-theme]{
+    --primary:#000;
+    --secondary:#000;
+    --accent:#ff276d;
+    --primary-fg:#fff;
+
+    --body-fg:#292929;
+    --body-bg:#fff;
+    --body-quiet-color:#6b6b6b;
+    --body-medium-color:#444;
+    --body-loud-color:#000;
+
+    --header-color:#fff;
+    --header-branding-color:#fff;
+    --header-bg:#000;
+    --header-link-color:#fff;
+
+    --breadcrumbs-fg:#6b6b6b;
+    --breadcrumbs-link-fg:#000;
+    --breadcrumbs-bg:#f6f6f6;
+
+    --link-fg:#000;
+    --link-hover-color:#ff276d;
+    --link-selected-fg:#000;
+
+    --hairline-color:#ececec;
+    --border-color:#c9c9c9;
+
+    --error-fg:#c62828;
+
+    --message-debug-bg:#f6f6f6;
+    --message-info-bg:#f6f6f6;
+    --message-success-bg:#e9f7ee;
+    --message-warning-bg:#fff6dc;
+    --message-error-bg:#fdecec;
+
+    --darkened-bg:#fafafa;
+    --selected-bg:#ececec;
+    --selected-row:#fff0f5;
+
+    --button-fg:#fff;
+    --button-bg:#000;
+    --button-hover-bg:#333;
+    --default-button-bg:#000;
+    --default-button-hover-bg:#333;
+    --close-button-bg:#6b6b6b;
+    --close-button-hover-bg:#333;
+    --delete-button-bg:#c62828;
+    --delete-button-hover-bg:#a11d1d;
+
+    --object-tools-fg:#fff;
+    --object-tools-bg:#000;
+    --object-tools-hover-bg:#333;
+
+    --font-family-primary:"Poppins", "Segoe UI", Arial, sans-serif;
+
+    color-scheme:light;
+}
+
+/* O portal só tem tema claro: esconde o botão de tema escuro. */
+.theme-toggle{
+    display:none;
+}
+
+#header{
+    height:64px;
+    padding:0 24px;
+}
+
+#site-name a.marca-admin{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    color:#fff;
+}
+
+#site-name a.marca-admin img{
+    display:block;
+    width:150px;
+    height:auto;
+}
+
+#site-name a.marca-admin span{
+    padding-left:14px;
+    border-left:1px solid #555;
+    font-size:12px;
+    font-weight:400;
+    color:#cfcfcf;
+}
+
+#user-tools{
+    font-weight:400;
+    text-transform:none;
+    letter-spacing:0;
+    color:#cfcfcf;
+}
+
+#user-tools a,
+#logout-form button{
+    border-bottom:none;
+    text-decoration:underline;
+    text-underline-offset:3px;
+}
+
+div.breadcrumbs{
+    padding:12px 24px;
+    border-bottom:1px solid var(--hairline-color);
+}
+
+div.breadcrumbs a{
+    text-decoration:underline;
+    text-underline-offset:3px;
+}
+
+#content h1{
+    font-weight:700;
+    color:#000;
+}
+
+/* Cabeçalhos de módulos: preto em vez de azul. */
+.module h2,
+.module caption,
+.inline-group h2{
+    background:#000;
+    color:#fff;
+    font-weight:600;
+    letter-spacing:.02em;
+}
+
+.module h2 a,
+.module caption a{
+    color:#fff;
+}
+
+#nav-sidebar .current-model{
+    background:#fff0f5;
+    border-left:3px solid #ff276d;
+}
+
+#nav-sidebar .module th a{
+    color:#000;
+}
+
+/* Botões: mesmo formato do portal (preto, cantos de 6px). */
+.button,
+input[type=submit],
+input[type=button],
+.submit-row input,
+a.button{
+    border-radius:6px;
+    font-family:inherit;
+    font-weight:600;
+}
+
+.object-tools a:link,
+.object-tools a:visited{
+    border-radius:6px;
+    font-weight:600;
+}
+
+input[type=text],
+input[type=password],
+input[type=email],
+input[type=url],
+input[type=number],
+input[type=tel],
+textarea,
+select,
+.vTextField{
+    border-radius:6px;
+}
+
+input:focus,
+select:focus,
+textarea:focus{
+    border-color:#000;
+}
+
+/* Login do admin. */
+.login #header{
+    justify-content:center;
+}
+
+.login #content{
+    padding:24px;
+}

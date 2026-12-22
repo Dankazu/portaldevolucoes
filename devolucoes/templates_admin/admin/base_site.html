@@ -1,0 +1,25 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | TODOMODA{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/admin-todomoda.css' %}">
+{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+{% include '_compartilhar.html' %}
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+    <a href="{% url 'admin:index' %}" class="marca-admin">
+        <img src="{% static 'img/logo-todomoda-branco.svg' %}" alt="TODOMODA">
+        <span>Administração</span>
+    </a>
+</div>
+{% endblock %}
+
+{% block nav-global %}{% endblock %}

@@ -6,17 +6,17 @@ Solicitações em Análise
 
 {% block content %}
 
-<div class="card">
+<div class="page-title">
 
-    <h1 style="font-size: 18px;">
-
+    <h1>
         Solicitações em Análise
-
     </h1>
 
-</div>
+    <p>
+        Solicitações enviadas pelas lojas e aguardando decisão.
+    </p>
 
-<br>
+</div>
 
 {% for solicitacao in solicitacoes %}
 
@@ -49,15 +49,7 @@ Solicitações em Análise
 
     </p>
 
-    <br>
-
-   <div
-    style="
-        display:flex;
-        gap:10px;
-        margin-top:15px;
-    "
->
+   <div class="acoes acoes-rodape">
 
     <a
         class="btn"
@@ -93,8 +85,7 @@ Solicitações em Análise
 
         <button
             type="submit"
-            class="btn"
-            style="background:#c62828;"
+            class="btn btn-perigo"
         >
             Reprovar
         </button>
@@ -108,11 +99,9 @@ Solicitações em Análise
 
 </div>
 
-<br>
-
 {% empty %}
 
-<div class="card">
+<div class="card texto-suave">
 
     Nenhuma solicitação aguardando análise.
 

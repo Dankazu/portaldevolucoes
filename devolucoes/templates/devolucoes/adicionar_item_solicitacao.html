@@ -24,13 +24,9 @@
 
         {% csrf_token %}
 
-        <div
-            style="
-                max-width:280px;
-            "
-        >
+        <div class="campo-curto">
 
-            <label>
+            <label for="ean">
                 EAN
             </label>
 
@@ -55,88 +51,25 @@
 
 </div>
 
-<br>
-
 <div class="card">
 
     <h2>
         Itens da Solicitação
     </h2>
 
-    <br>
+    <div class="tabela-rolagem">
 
-    <div
-        style="
-            display:flex;
-            justify-content:center;
-        "
-    >
-
-        <table
-            style="
-                width:100%;
-                border-collapse:collapse;
-            "
-        >
+        <table class="tabela">
 
             <thead>
 
                 <tr>
-
-                    <th
-                        style="
-                            text-align:center;
-                            padding:4px 12px;
-                        "
-                    >
-                        SKU
-                    </th>
-
-                    <th
-                        style="
-                            text-align:center;
-                            padding:4px 12px;
-                        "
-                    >
-                        EAN
-                    </th>
-
-                    <th
-                        style="
-                            text-align:center;
-                            padding:4px 12px;
-                        "
-                    >
-                        Família
-                    </th>
-
-                    <th
-                        style="
-                            text-align:center;
-                            padding:4px 12px;
-                        "
-                    >
-                        Qtd
-                    </th>
-
-                    <th
-                        style="
-                            text-align:center;
-                            padding:4px 12px;
-                        "
-                    >
-                        Fotos
-                    </th>
-
-                    <th
-                        style="
-                            text-align:center;
-                            padding:4px 12px;
-                        "
-                    >
-                        Ações
-                    </th>
-
+                    <th>SKU</th>
+                    <th>EAN</th>
+                    <th>Família</th>
+                    <th class="centro">Qtd</th>
+                    <th class="centro">Fotos</th>
+                    <th class="centro">Ações</th>
                 </tr>
 
             </thead>
@@ -147,118 +80,69 @@
 
                 <tr>
 
-                    <td
-                        style="
-                            text-align:center;
-                            padding:3px 12px;
-                        "
-                    >
+                    <td>
                         {{ item.produto.sku }}
                     </td>
 
-                    <td
-                        style="
-                            text-align:center;
-                            padding:3px 12px;
-                        "
-                    >
+                    <td>
                         {{ item.produto.ean }}
                     </td>
 
-                    <td
-                        style="
-                            text-align:center;
-                            padding:3px 12px;
-                        "
-                    >
+                    <td>
                         {{ item.produto.familia }}
                     </td>
 
-                    <td
-                        style="
-                            text-align:center;
-                            font-weight:bold;
-                            padding:3px 12px;
-                        "
-                    >
+                    <td class="numero">
                         {{ item.quantidade }}
                     </td>
 
-                    <td
-                        style="
-                            text-align:center;
-                            padding:3px 12px;
-                        "
-                    >
+                    <td class="centro">
 
                         {% if item.fotos.count > 0 %}
 
-                            <span
-                                style="
-                                    color:green;
-                                    font-weight:bold;
-                                "
-                            >
-                                {{ item.fotos.count }}
-                                foto(s)
-                            </span>
+                        <span class="texto-ok">
+                            {{ item.fotos.count }}
+                            foto(s)
+                        </span>
 
                         {% else %}
 
-                            <span
-                                style="
-                                    color:#d60000;
-                                    font-weight:bold;
-                                "
-                            >
-                                0 foto(s)
-                            </span>
+                        <span class="texto-erro">
+                            0 foto(s)
+                        </span>
 
                         {% endif %}
 
                     </td>
 
-                    <td
-                        style="
-                            text-align:center;
-                            padding:3px 12px;
-                            white-space:nowrap;
-                        "
-                    >
+                    <td class="centro">
 
-                        <a
-                            href="{% url 'upload_foto_item' item.id %}"
-                            style="
-                                text-decoration:none;
-                                margin-right:12px;
-                            "
-                        >
-                            📷 Foto
-                        </a>
+                        <div class="acoes acoes-centro">
 
-                        <form
-                            method="post"
-                            action="{% url 'remover_item_solicitacao' item.id %}"
-                            style="display:inline;"
-                        >
-
-                            {% csrf_token %}
-
-                            <button
-                                type="submit"
-                                style="
-                                    background:none;
-                                    border:none;
-                                    color:#d60000;
-                                    font:inherit;
-                                    font-weight:bold;
-                                    cursor:pointer;
-                                "
+                            <a
+                                class="btn btn-secundario btn-pequeno"
+                                href="{% url 'upload_foto_item' item.id %}"
                             >
-                                Remover
-                            </button>
+                                📷 Foto
+                            </a>
 
-                        </form>
+                            <form
+                                method="post"
+                                action="{% url 'remover_item_solicitacao' item.id %}"
+                            >
+
+                                {% csrf_token %}
+
+                                <button
+                                    type="submit"
+                                    class="btn btn-perigo btn-pequeno"
+                                >
+                                    Remover
+                                </button>
+
+                            </form>
+
+                        </div>
 
                     </td>
 
@@ -270,10 +154,7 @@
 
                     <td
                         colspan="6"
-                        style="
-                            text-align:center;
-                            padding:10px;
-                        "
+                        class="vazio"
                     >
                         Nenhum item adicionado.
                     </td>
@@ -288,29 +169,21 @@
 
     </div>
 
-    <br>
+    <div class="totais">
 
-    <div
-        style="
-            text-align:center;
-        "
-    >
+        <span>
+            <strong>Total de SKUs:</strong>
+            {{ total_itens }}
+        </span>
 
-        <strong>Total de SKUs:</strong>
-
-        {{ total_itens }}
-
-        &nbsp;&nbsp;&nbsp;&nbsp;
-
-        <strong>Total de Peças:</strong>
-
-        {{ total_quantidade }}
+        <span>
+            <strong>Total de Peças:</strong>
+            {{ total_quantidade }}
+        </span>
 
     </div>
 
 </div>
-
-<br>
 
 <form
     method="post"
@@ -329,17 +202,13 @@
 </form>
 
 <script>
-
 window.onload = function(){
-
     document
         .getElementById(
             "ean"
         )
         .focus();
-
 };
-
 </script>
 
 {% endblock %}
