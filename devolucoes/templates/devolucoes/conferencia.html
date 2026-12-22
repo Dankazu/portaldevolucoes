@@ -49,14 +49,18 @@ Conferência {{ devolucao.codigo_processo }}
     {% else %}
 
         {% if pode_bipar %}
-        {# Um campo para tudo: o leitor digita o código e aperta Enter. #}
+        {# Um campo para tudo: registra sozinho ao completar o código (EAN de
+           13 dígitos ou etiqueta 3 letras + 7 números) ou com o Enter do leitor. #}
         <form method="post" action="{% url 'bipar_peca' devolucao.id %}" class="form-bipagem" id="form-bipagem" data-bipagem>
             {% csrf_token %}
             <div class="campo-curto">
                 <label for="codigo">Etiqueta da caixa ou EAN da peça</label>
-                <input type="text" name="codigo" id="codigo" autocomplete="off" autofocus data-bipagem-campo>
+                <input type="text" name="codigo" id="codigo" autocomplete="off" autofocus
+                       data-bipagem-campo data-bipagem-auto="ean caixa">
             </div>
-            <button class="btn" type="submit">Bipar</button>
+            {# Botão padrão invisível: sem ele, o Enter acionaria o Encerrar caixa. #}
+            <button class="visualmente-oculto" type="submit" tabindex="-1">Bipar</button>
+            <p class="bipagem-dica">Registra sozinho ao completar o código.</p>
         </form>
         {% endif %}
 

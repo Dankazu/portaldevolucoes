@@ -1168,6 +1168,22 @@ class ConferenciaFisicaTests(ConferenciaBase):
         self.bipar_cd("7799247047281")
         self.assertEqual(self.linhas()["84263701"]["resultado"], "OK")
 
+    def test_sem_botao_bipar_visivel_e_registro_automatico(self):
+        self.iniciar()
+        tela = self.client.get(self.url("conferencia"))
+        self.assertContains(tela, 'data-bipagem-auto="ean caixa"')
+        self.assertNotContains(tela, '<button class="btn" type="submit">Bipar</button>')
+        # O botão padrão (Enter sem JavaScript) vem antes do Encerrar caixa.
+        html = tela.content.decode()
+        self.assertLess(
+            html.index('class="visualmente-oculto" type="submit"'),
+            html.index('value="encerrar"'),
+        )
+        self.client.force_login(self.admin)
+        solicitacao = self.abrir()
+        tela = self.client.get(reverse("adicionar_item_solicitacao", args=[solicitacao.id]))
+        self.assertContains(tela, 'data-bipagem-auto="ean"')
+
     def test_cada_bipada_e_uma_peca_mesmo_com_quantidade_digitada(self):
         conferencia = self.iniciar()
         self.bipar_cd("7799247047281", quantidade=5)

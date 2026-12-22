@@ -36,16 +36,16 @@
                 id="ean"
                 autocomplete="off"
                 autofocus
+                data-bipagem-campo
+                data-bipagem-auto="ean"
             >
 
         </div>
 
-        <button
-            class="btn"
-            type="submit"
-        >
-            Adicionar
-        </button>
+        {# Registra sozinho ao completar os 13 dígitos (ou com o Enter). #}
+        <button class="visualmente-oculto" type="submit" tabindex="-1">Adicionar</button>
+
+        <p class="bipagem-dica">Registra sozinho ao completar o EAN.</p>
 
     </form>
 

@@ -274,8 +274,34 @@
                 });
         }
 
+        // REGISTRO AUTOMÁTICO: ao completar um código válido, envia sem
+        // precisar de botão ou Enter. Espera um instante sem digitação para
+        // não cortar um código maior (o leitor digita tudo em poucos ms e, se
+        // mandar Enter, ele chega antes e o campo já está vazio aqui).
+        const formatos = {
+            ean: /^[0-9]{13}$/,
+            caixa: /^[A-Za-z]{3}[0-9]{7}$/,
+        };
+        const aceitos = (campoEan.dataset.bipagemAuto || "").split(/\s+/)
+            .map(function (nome) { return formatos[nome]; })
+            .filter(Boolean);
+        let espera = null;
+
+        if (aceitos.length) {
+            campoEan.addEventListener("input", function () {
+                window.clearTimeout(espera);
+                espera = window.setTimeout(function () {
+                    const valor = (campoEan.value || "").trim();
+                    if (aceitos.some(function (formato) { return formato.test(valor); })) {
+                        form.requestSubmit();
+                    }
+                }, 120);
+            });
+        }
+
         form.addEventListener("submit", function (e) {
             e.preventDefault();
+            window.clearTimeout(espera);
             // Botão com ação (ex.: Encerrar caixa) vai pela mesma fila, depois
             // das leituras que ainda estão indo.
             const botao = e.submitter;
