@@ -1,4 +1,10 @@
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
+
+from .services.importar_lojas import PlanilhaInvalida, importar_lojas
 
 from .models import (
     Loja,
@@ -82,6 +88,22 @@ class ItemDevolucaoInline(
     can_delete = False
 
 
+class ImportarLojasForm(forms.Form):
+
+    arquivo = forms.FileField(
+        label="Planilha Listado_Tiendas (.xlsx)",
+        widget=forms.ClearableFileInput(attrs={
+            "accept": ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+    )
+
+    def clean_arquivo(self):
+        arquivo = self.cleaned_data["arquivo"]
+        if not arquivo.name.lower().endswith(".xlsx"):
+            raise forms.ValidationError("Envie a planilha em .xlsx.")
+        return arquivo
+
+
 @admin.register(Loja)
 class LojaAdmin(PadraoAdmin):
 
@@ -103,6 +125,68 @@ class LojaAdmin(PadraoAdmin):
     ordering = (
         "numero_loja",
     )
+
+    # Até 5 MB: a Listado_Tiendas tem poucas centenas de linhas.
+    TAMANHO_MAXIMO_PLANILHA = 5 * 1024 * 1024
+
+    def get_urls(self):
+        return [
+            path(
+                "importar/",
+                self.admin_site.admin_view(self.importar_planilha),
+                name="devolucoes_loja_importar",
+            ),
+        ] + super().get_urls()
+
+    def pode_importar(self, request):
+        return self.has_add_permission(request) and self.has_change_permission(request)
+
+    def changelist_view(self, request, extra_context=None):
+        extra_context = extra_context or {}
+        extra_context["pode_importar_lojas"] = self.pode_importar(request)
+        return super().changelist_view(request, extra_context)
+
+    def importar_planilha(self, request):
+        """Carrega a planilha Listado_Tiendas: cria as lojas novas e
+        atualiza as existentes pelo número, sem duplicar."""
+
+        if not self.pode_importar(request):
+            raise PermissionDenied
+
+        form = ImportarLojasForm(request.POST or None, request.FILES or None)
+        resumo = None
+
+        if request.method == "POST" and form.is_valid():
+            arquivo = form.cleaned_data["arquivo"]
+
+            if arquivo.size > self.TAMANHO_MAXIMO_PLANILHA:
+                form.add_error("arquivo", "Arquivo grande demais (máximo 5 MB).")
+            else:
+                try:
+                    resumo = importar_lojas(arquivo)
+                except PlanilhaInvalida as erro:
+                    form.add_error("arquivo", str(erro))
+                else:
+                    messages.success(
+                        request,
+                        f"Planilha carregada: {resumo['novas']} novas, "
+                        f"{resumo['atualizadas']} atualizadas, "
+                        f"{resumo['ignoradas']} ignoradas.",
+                    )
+
+        contexto = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta,
+            "title": "Carregar planilha de lojas",
+            "subtitle": None,
+            "form": form,
+            "resumo": resumo,
+            "url_lista": reverse("admin:devolucoes_loja_changelist"),
+        }
+
+        return TemplateResponse(
+            request, "admin/devolucoes/loja/importar.html", contexto
+        )
 
 
 @admin.register(SolicitacaoDevolucao)

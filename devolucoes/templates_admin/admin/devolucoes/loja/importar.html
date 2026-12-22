@@ -1,0 +1,60 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block bodyclass %}{{ block.super }} app-devolucoes model-loja importar-lojas{% endblock %}
+
+{% block content_title %}<h1>Carregar planilha de lojas</h1>{% endblock %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+<li><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a></li>
+<li><a href="{{ url_lista }}">Lojas</a></li>
+<li aria-current="page">Carregar planilha</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="importar-lojas-caixa">
+
+  {% if resumo %}
+  <section class="importar-resumo" aria-labelledby="resumo-titulo">
+    <h2 id="resumo-titulo">Resumo da carga</h2>
+    <dl class="importar-numeros">
+      <div><dt>Novas</dt><dd>{{ resumo.novas }}</dd></div>
+      <div><dt>Atualizadas</dt><dd>{{ resumo.atualizadas }}</dd></div>
+      <div><dt>Ignoradas</dt><dd>{{ resumo.ignoradas }}</dd></div>
+    </dl>
+    <p class="importar-nota">
+      {{ resumo.total }} loja{{ resumo.total|pluralize }} na planilha{% if resumo.sem_mudanca %}, {{ resumo.sem_mudanca }} já estava{{ resumo.sem_mudanca|pluralize:"m" }} igua{{ resumo.sem_mudanca|pluralize:"l,is" }}{% endif %}{% if resumo.inativas %}, {{ resumo.inativas }} marcada{{ resumo.inativas|pluralize }} como inativa{{ resumo.inativas|pluralize }} (Estado diferente de "Activa"){% endif %}.
+    </p>
+    {% if resumo.detalhes_ignoradas %}
+    <details class="importar-ignoradas">
+      <summary>Ver linhas ignoradas</summary>
+      <ul>
+        {% for linha, motivo in resumo.detalhes_ignoradas %}
+        <li>Linha {{ linha }}: {{ motivo }}</li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    <p><a class="button" href="{{ url_lista }}">Ver lojas</a></p>
+  </section>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data" class="importar-form">
+    {% csrf_token %}
+    <p class="importar-ajuda">
+      Envie a planilha <strong>Listado_Tiendas</strong> (.xlsx) sempre que houver loja nova.
+      Lojas novas são cadastradas e as que já existem são atualizadas pelo número, sem duplicar.
+      Estado diferente de "Activa" deixa a loja inativa.
+    </p>
+    {% if form.arquivo.errors %}<ul class="errorlist">{% for erro in form.arquivo.errors %}<li>{{ erro }}</li>{% endfor %}</ul>{% endif %}
+    <label for="{{ form.arquivo.id_for_label }}" class="importar-rotulo">{{ form.arquivo.label }}</label>
+    {{ form.arquivo }}
+    <div class="submit-row">
+      <input type="submit" value="Carregar planilha" class="default">
+      <a class="button cancel-link" href="{{ url_lista }}">Voltar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

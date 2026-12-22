@@ -495,3 +495,117 @@ class RegrasTests(TestCase):
         self.assertIsNone(tres.onde)
         self.assertContains(resposta, "<li>Salve</li>")
         self.assertContains(resposta, 'href="/solicitacoes/nova/"')
+
+
+def planilha_lojas(linhas, aba="Listado_Tiendas", cabecalho=None):
+    """Monta em memória uma Listado_Tiendas como a real:
+    primeira coluna vazia e cabeçalho "Nª Tienda", "Tienda", "Estado"."""
+
+    from openpyxl import Workbook
+
+    livro = Workbook()
+    folha = livro.active
+    folha.title = aba
+    folha.append([None] + (cabecalho or ["Nª Tienda", "Tienda", "Estado", "Ciudad"]))
+    for linha in linhas:
+        folha.append([None] + list(linha))
+    conteudo = io.BytesIO()
+    livro.save(conteudo)
+    return SimpleUploadedFile(
+        "Listado_Tiendas_2026.xlsx",
+        conteudo.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class ImportarLojasTests(TestCase):
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("dan", "", "senha-forte-123")
+        self.client.force_login(self.admin)
+        self.url = reverse("admin:devolucoes_loja_importar")
+
+    def enviar(self, arquivo):
+        return self.client.post(self.url, {"arquivo": arquivo})
+
+    def test_botao_na_lista_de_lojas(self):
+        resposta = self.client.get(reverse("admin:devolucoes_loja_changelist"))
+        self.assertContains(resposta, self.url)
+        self.assertContains(resposta, "Carregar planilha")
+
+    def test_tela_abre(self):
+        self.assertContains(self.client.get(self.url), "Listado_Tiendas")
+
+    def test_cria_atualiza_sem_duplicar(self):
+        Loja.objects.create(numero_loja="101", nome_loja="Nome antigo", ativo=True)
+        Loja.objects.create(numero_loja="102", nome_loja="Centro", ativo=True)
+
+        resposta = self.enviar(planilha_lojas([
+            (101, "Shopping Norte", "Activa", "X"),   # atualiza o nome
+            (102, "Centro", "Cerrada", "X"),          # vira inativa
+            (103.0, "Nova Loja", "Activa", "X"),      # nova (número como 103)
+            ("104", "Outra Nova", "Activa", "X"),     # nova
+            (None, "Sem número", "Activa", "X"),      # ignorada
+            (103, "Repetida", "Activa", "X"),         # ignorada
+            (None, None, None, None),                 # em branco: nem conta
+        ]))
+
+        self.assertEqual(resposta.status_code, 200)
+        resumo = resposta.context["resumo"]
+        self.assertEqual(
+            (resumo["novas"], resumo["atualizadas"], resumo["ignoradas"]), (2, 2, 2)
+        )
+        self.assertContains(resposta, "Resumo da carga")
+        self.assertEqual(Loja.objects.count(), 4)
+        self.assertEqual(Loja.objects.get(numero_loja="101").nome_loja, "Shopping Norte")
+        self.assertFalse(Loja.objects.get(numero_loja="102").ativo)
+        self.assertEqual(Loja.objects.get(numero_loja="103").nome_loja, "Nova Loja")
+
+        # Mandar a mesma planilha de novo não duplica nem muda nada.
+        resumo = self.enviar(planilha_lojas([
+            (101, "Shopping Norte", "Activa", "X"),
+            (102, "Centro", "Cerrada", "X"),
+        ])).context["resumo"]
+        self.assertEqual((resumo["novas"], resumo["atualizadas"]), (0, 0))
+        self.assertEqual(resumo["sem_mudanca"], 2)
+        self.assertEqual(Loja.objects.count(), 4)
+
+    def test_loja_reativada(self):
+        Loja.objects.create(numero_loja="200", nome_loja="Sul", ativo=False)
+        self.enviar(planilha_lojas([(200, "Sul", "Activa", "X")]))
+        self.assertTrue(Loja.objects.get(numero_loja="200").ativo)
+
+    def test_aba_com_outro_nome_e_cabecalho_mais_abaixo(self):
+        from openpyxl import Workbook
+
+        livro = Workbook()
+        folha = livro.active
+        folha.title = "Planilha1"
+        folha.append([None, "Listado de tiendas"])
+        folha.append([])
+        folha.append([None, "Nº Tienda", "Tienda", "Estado"])
+        folha.append([None, 7, "Sete", "Activa"])
+        conteudo = io.BytesIO()
+        livro.save(conteudo)
+        self.enviar(SimpleUploadedFile("lojas.xlsx", conteudo.getvalue()))
+        self.assertTrue(Loja.objects.filter(numero_loja="7", ativo=True).exists())
+
+    def test_planilha_sem_colunas_esperadas(self):
+        resposta = self.enviar(planilha_lojas([(1, "x")], cabecalho=["Codigo", "Nome"]))
+        self.assertContains(resposta, "Nª Tienda")
+        self.assertEqual(Loja.objects.count(), 0)
+
+    def test_arquivo_que_nao_e_xlsx(self):
+        resposta = self.enviar(SimpleUploadedFile("lojas.csv", b"101;Loja"))
+        self.assertContains(resposta, "Envie a planilha em .xlsx")
+        resposta = self.enviar(SimpleUploadedFile("lojas.xlsx", b"nao e planilha"))
+        self.assertContains(resposta, "Não consegui abrir o arquivo")
+        self.assertEqual(Loja.objects.count(), 0)
+
+    def test_usuario_sem_permissao_nao_importa(self):
+        comum = User.objects.create_user("loja", "", "senha-forte-123", is_staff=True)
+        self.client.force_login(comum)
+        resposta = self.enviar(planilha_lojas([(1, "Um", "Activa", "X")]))
+        self.assertEqual(resposta.status_code, 403)
+        self.assertEqual(Loja.objects.count(), 0)

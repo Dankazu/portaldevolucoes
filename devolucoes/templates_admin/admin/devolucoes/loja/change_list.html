@@ -1,0 +1,14 @@
+{% extends "admin/change_list.html" %}
+
+{# Lojas: além de "+ Adicionar" e "Filtros", o botão para carregar a Listado_Tiendas. #}
+{% block object-tools-items %}
+  {% if pode_importar_lojas %}
+  <li>
+    <a href="{% url 'admin:devolucoes_loja_importar' %}" class="botao-planilha"
+       aria-label="Carregar planilha de lojas" data-legenda="Carregar a planilha Listado_Tiendas">
+      <span class="botao-planilha-texto">Carregar planilha</span>
+    </a>
+  </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

@@ -1018,3 +1018,126 @@ ul.errorlist li{
 #changelist .results{
     overflow-x:auto;
 }
+
+/* Lojas: botão "Carregar planilha" ao lado de "+ Adicionar". */
+#content .object-tools a.botao-planilha{
+    position:relative;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    height:38px;
+    padding:0 14px;
+    border:1px solid #000;
+    border-radius:6px;
+    background:#fff;
+    background-image:none;
+    color:#000;
+    font-family:inherit;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:0;
+    text-transform:none;
+    line-height:1;
+}
+
+#content .object-tools a.botao-planilha::before{
+    content:"";
+    width:12px;
+    height:12px;
+    background:
+        linear-gradient(currentColor,currentColor) 5px 0/2px 8px no-repeat,
+        linear-gradient(currentColor,currentColor) 0 10px/12px 2px no-repeat;
+}
+
+#content .object-tools a.botao-planilha:hover{
+    border-color:#ff276d;
+    color:#ff276d;
+}
+
+@media (max-width: 767px){
+    #content .object-tools a.botao-planilha{
+        width:38px;
+        padding:0;
+    }
+
+    .botao-planilha-texto{
+        position:absolute;
+        width:1px;
+        height:1px;
+        overflow:hidden;
+        clip:rect(0 0 0 0);
+    }
+}
+
+/* Tela "Carregar planilha de lojas". */
+.importar-lojas-caixa{
+    max-width:640px;
+}
+
+.importar-form,
+.importar-resumo{
+    padding:20px;
+    margin-bottom:20px;
+    border:1px solid var(--hairline-color);
+    border-radius:6px;
+    background:#fff;
+}
+
+.importar-ajuda,
+.importar-nota{
+    color:var(--body-quiet-color);
+    font-size:14px;
+    line-height:1.5;
+}
+
+.importar-rotulo{
+    display:block;
+    margin:16px 0 8px;
+    font-weight:600;
+}
+
+.importar-form .submit-row{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    margin-top:20px;
+    padding:0;
+    border:0;
+    background:none;
+}
+
+.importar-resumo h2{
+    margin:0 0 14px;
+    font-size:16px;
+}
+
+.importar-numeros{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:10px;
+    margin:0 0 12px;
+}
+
+.importar-numeros div{
+    padding:12px;
+    border-radius:6px;
+    background:#f6f6f6;
+}
+
+.importar-numeros dt{
+    font-size:12px;
+    color:var(--body-quiet-color);
+}
+
+.importar-numeros dd{
+    margin:4px 0 0;
+    font-size:24px;
+    font-weight:700;
+    color:#000;
+}
+
+.importar-ignoradas summary{
+    cursor:pointer;
+    font-weight:600;
+}
