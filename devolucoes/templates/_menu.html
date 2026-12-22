@@ -79,6 +79,7 @@
         </a>
         {% endif %}
 
+        {% if pode_tratar_xml %}
         <a
             href="/devolucoes/divergencias/"
             class="menu-item"
@@ -87,6 +88,7 @@
             <svg class="menu-icone" aria-hidden="true"><use href="#i-divergencia"></use></svg>
             <span class="menu-texto">Divergências</span>
         </a>
+        {% endif %}
 
         {# Cadastros abrem o admin do Django: só para a equipe (is_staff). #}
         {% if user.is_staff %}

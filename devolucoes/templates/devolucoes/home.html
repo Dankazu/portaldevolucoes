@@ -55,21 +55,21 @@ TODOMODA | Portal de Devoluções
         </li>
 
         <li class="fluxo-etapa">
-            <a class="fluxo-card" href="/devolucoes/xml/">
+            {% if pode_tratar_xml %}<a class="fluxo-card" href="/devolucoes/xml/">{% else %}<div class="fluxo-card">{% endif %}
                 <span class="fluxo-numero">4</span>
                 <span class="fluxo-quem">Fiscal</span>
                 <h3>Validar XML</h3>
                 <p>Importação e validação dos XMLs das notas.</p>
-            </a>
+            {% if pode_tratar_xml %}</a>{% else %}</div>{% endif %}
         </li>
 
         <li class="fluxo-etapa">
-            <a class="fluxo-card" href="/devolucoes/divergencias/">
+            {% if pode_tratar_xml %}<a class="fluxo-card" href="/devolucoes/divergencias/">{% else %}<div class="fluxo-card">{% endif %}
                 <span class="fluxo-numero">5</span>
                 <span class="fluxo-quem">Fiscal</span>
                 <h3>Divergências</h3>
                 <p>Comparação entre devolução e XML.</p>
-            </a>
+            {% if pode_tratar_xml %}</a>{% else %}</div>{% endif %}
         </li>
 
         <li class="fluxo-etapa fluxo-em-breve">

@@ -36,9 +36,10 @@ class PerfilUsuario(models.Model):
     """Perfil de acesso do usuário.
 
     - Loja: só vê e abre as solicitações e devoluções da sua loja.
-    - Operador: vê todas as lojas, trata e aprova/reprova solicitações.
-    - Conferente: vê todas as lojas, confere mercadoria, XML e
-      divergências, mas não aprova.
+    - Operador: vê todas as lojas, aprova/reprova solicitações e
+      importa/valida o XML e as divergências.
+    - Conferente: vê todas as lojas e confere a mercadoria física
+      (bipagem); não aprova nem mexe no XML.
     O administrador (superusuário) continua podendo tudo.
     """
 

@@ -34,6 +34,7 @@ from .acesso import (
     devolucoes_visiveis,
     loja_do_usuario,
     pode_decidir,
+    pode_tratar_xml,
     sem_loja,
     solicitacoes_visiveis,
     ve_todas_as_lojas,
@@ -84,6 +85,26 @@ def somente_quem_decide(view):
             messages.error(
                 request,
                 "Somente o Operador ou o administrador aprova e reprova."
+            )
+
+            return redirect("home")
+
+        return view(request, *args, **kwargs)
+
+    return verificar
+
+
+def somente_quem_trata_xml(view):
+    """Importar/validar XML e divergências: administrador e Operador."""
+
+    @wraps(view)
+    def verificar(request, *args, **kwargs):
+
+        if not pode_tratar_xml(request.user):
+
+            messages.error(
+                request,
+                "Somente o Operador ou o administrador trata o XML."
             )
 
             return redirect("home")
@@ -224,6 +245,7 @@ def nova_devolucao(request):
 
 
 
+@somente_quem_trata_xml
 def importar_xml(request):
 
     form = ImportarXMLForm(
@@ -265,6 +287,7 @@ def importar_xml(request):
     )
 
 
+@somente_quem_trata_xml
 def analisar_divergencias(request):
 
     resultado = None
@@ -1020,6 +1043,7 @@ def visualizar_devolucao(
         }
     )
 
+@somente_quem_trata_xml
 def importar_xml_devolucao(
     request,
     devolucao_id
@@ -1068,6 +1092,7 @@ def importar_xml_devolucao(
 
 
 @require_POST
+@somente_quem_trata_xml
 def validar_xml_devolucao(request, devolucao_id):
 
     devolucao = get_object_or_404(

@@ -102,7 +102,7 @@ class ImportarXMLTests(TestCase):
     def test_tela_importa_xml(self):
         usuario = User.objects.create_user("maria", password="senha-teste-1")
         loja = Loja.objects.create(numero_loja="1", nome_loja="Loja 1")
-        PerfilUsuario.objects.create(usuario=usuario, loja=loja)
+        PerfilUsuario.objects.create(usuario=usuario, papel="OPERADOR")
         self.client.force_login(usuario)
         devolucao = Devolucao.objects.create(
             codigo_processo="DEVLOG-0001", tipo="DEVLOG",
@@ -674,7 +674,6 @@ class VisaoDeLojaTests(TestCase):
             reverse("adicionar_item_solicitacao", args=[aberta_b.id]),
             reverse("upload_foto_item", args=[item_aberto_b.id]),
             reverse("visualizar_devolucao", args=[self.dev_b.id]),
-            reverse("importar_xml_devolucao", args=[self.dev_b.id]),
         ):
             self.assertEqual(self.client.get(url).status_code, 404, url)
 
@@ -683,7 +682,6 @@ class VisaoDeLojaTests(TestCase):
             reverse("finalizar_solicitacao", args=[aberta_b.id]),
             reverse("remover_item_solicitacao", args=[item_aberto_b.id]),
             reverse("upload_foto_item", args=[item_aberto_b.id]),
-            reverse("validar_xml_devolucao", args=[self.dev_b.id]),
         ):
             self.assertEqual(self.client.post(url).status_code, 404, url)
 
@@ -696,7 +694,6 @@ class VisaoDeLojaTests(TestCase):
         for url in (
             reverse("visualizar_solicitacao", args=[self.sol_a.id]),
             reverse("visualizar_devolucao", args=[self.dev_a.id]),
-            reverse("importar_xml_devolucao", args=[self.dev_a.id]),
         ):
             self.assertEqual(self.client.get(url).status_code, 200, url)
 
@@ -707,29 +704,38 @@ class VisaoDeLojaTests(TestCase):
         self.assertContains(analise, "SOL-00001")
         self.assertNotContains(analise, "SOL-00002")
 
-        for nome in ("importar_xml", "analisar_divergencias"):
-            tela = self.client.get(reverse(nome))
-            self.assertContains(tela, "DEVLOG-0001")
-            self.assertNotContains(tela, "DEVLOG-0002")
-
         nova = self.client.get(reverse("nova_solicitacao"))
         self.assertContains(nova, "Loja A")
         self.assertNotContains(nova, "Loja B")
 
-    def test_nao_escolhe_devolucao_de_outra_loja_no_post(self):
+    def test_loja_nao_trata_xml_nem_da_propria_loja(self):
         self.client.force_login(self.ana)
-        resposta = self.client.post(reverse("importar_xml"), {
-            "devolucao": self.dev_b.id,
+        for url in (
+            reverse("importar_xml"),
+            reverse("analisar_divergencias"),
+            reverse("importar_xml_devolucao", args=[self.dev_a.id]),
+        ):
+            self.assertRedirects(self.client.get(url), reverse("home"))
+
+        self.client.post(reverse("importar_xml"), {
+            "devolucao": self.dev_a.id,
             "arquivos_xml": nota([("84263701", 1)]),
         })
-        self.assertEqual(resposta.status_code, 200)
-        self.assertFalse(ItemXMLOrigem.objects.filter(devolucao=self.dev_b).exists())
-
-        resposta = self.client.post(
-            reverse("analisar_divergencias"), {"devolucao": self.dev_b.id}
+        self.client.post(
+            reverse("importar_xml_devolucao", args=[self.dev_a.id]),
+            {"arquivos_xml": nota([("84263701", 1)])},
         )
-        self.assertEqual(resposta.status_code, 200)
-        self.assertFalse(resposta.context["form"].is_valid())
+        self.assertRedirects(
+            self.client.post(reverse("validar_xml_devolucao", args=[self.dev_a.id])),
+            reverse("home"),
+        )
+        self.assertFalse(ItemXMLOrigem.objects.exists())
+
+        tela = self.client.get(reverse("visualizar_devolucao", args=[self.dev_a.id]))
+        self.assertNotContains(tela, "Importar XML")
+        inicio = self.client.get(reverse("home"))
+        self.assertNotContains(inicio, 'href="/devolucoes/xml/"')
+        self.assertNotContains(inicio, 'href="/devolucoes/divergencias/"')
 
     def test_nao_abre_solicitacao_para_outra_loja(self):
         self.client.force_login(self.ana)
@@ -1025,10 +1031,27 @@ class PerfisTests(FluxoBase):
             self.acao(nome, solicitacao, **dados)
             self.assertEqual(solicitacao.status, "EM_ANALISE")
 
-    def test_conferente_valida_xml_e_divergencias_de_qualquer_loja(self):
+    def test_conferente_nao_trata_xml(self):
         self.loja = self.outra
         devolucao = self.aprovada()
         self.client.force_login(self.conferente)
+        self.assertEqual(
+            self.client.get(reverse("visualizar_devolucao", args=[devolucao.id])).status_code,
+            200,
+        )
+        for url in (
+            reverse("importar_xml"),
+            reverse("analisar_divergencias"),
+            reverse("importar_xml_devolucao", args=[devolucao.id]),
+        ):
+            self.assertRedirects(self.client.get(url), reverse("home"))
+        self.importar(devolucao, nota([("84263701", 2)], "56"))
+        self.assertFalse(ItemXMLOrigem.objects.filter(devolucao=devolucao).exists())
+
+    def test_operador_trata_xml_e_divergencias_de_qualquer_loja(self):
+        self.loja = self.outra
+        devolucao = self.aprovada()
+        self.client.force_login(self.operador)
         self.assertContains(self.client.get(reverse("importar_xml")), devolucao.codigo_processo)
         self.importar(devolucao, nota([("84263701", 2)], "55"))
         self.assertTrue(ItemXMLOrigem.objects.filter(devolucao=devolucao).exists())

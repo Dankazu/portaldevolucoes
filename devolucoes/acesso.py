@@ -1,14 +1,12 @@
 """Perfis de acesso do portal.
 
 - Administrador (superusuário): vê e faz tudo.
-- Operador: vê todas as lojas; trata, aprova e reprova solicitações.
-- Conferente: vê todas as lojas; confere mercadoria, XML e divergências;
-  não aprova nem reprova.
+- Operador: vê todas as lojas; aprova e reprova solicitações; importa e
+  valida o XML e as divergências.
+- Conferente: vê todas as lojas; confere a mercadoria física (bipagem,
+  ainda não feita); não aprova nem mexe no XML.
 - Loja: vê e abre só as solicitações e devoluções da loja ligada ao
-  seu perfil. Sem loja ligada, não vê nada.
-
-O alcance de Operador e Conferente (todas as lojas) é uma suposição,
-até a confirmação do Dan.
+  seu perfil (sem XML). Sem loja ligada, não vê nada.
 """
 
 from .models import Devolucao, Loja, PerfilUsuario, SolicitacaoDevolucao
@@ -54,6 +52,12 @@ def ve_todas_as_lojas(user):
 
 def pode_decidir(user):
     """Aprovar e reprovar solicitações."""
+
+    return papel_do_usuario(user) in (ADMINISTRADOR, PerfilUsuario.OPERADOR)
+
+
+def pode_tratar_xml(user):
+    """Importar e validar XML e analisar divergências."""
 
     return papel_do_usuario(user) in (ADMINISTRADOR, PerfilUsuario.OPERADOR)
 
@@ -104,5 +108,6 @@ def contexto_acesso(request):
     return {
         "papel_usuario": papel_do_usuario(user),
         "pode_decidir": pode_decidir(user),
+        "pode_tratar_xml": pode_tratar_xml(user),
         "ve_todas_as_lojas": ve_todas_as_lojas(user),
     }
