@@ -124,10 +124,24 @@ def abrir_volume(conferencia, etiqueta, usuario):
                 f"Encerre-a antes de abrir a {etiqueta}."
             )
 
-        if conferencia.volumes.filter(etiqueta=etiqueta).exists():
+        usada = (
+            VolumeConferencia.objects
+            .filter(etiqueta=etiqueta)
+            .select_related("conferencia__devolucao")
+            .first()
+        )
+
+        if usada and usada.conferencia_id == conferencia.id:
             raise ErroConferencia(
                 f"A caixa {etiqueta} já foi bipada nesta conferência. "
                 f"Para continuar nela, use Reabrir na lista de caixas."
+            )
+
+        if usada:
+            # Etiqueta é única no portal: não se repete em outro recebimento.
+            raise ErroConferencia(
+                f"A etiqueta {etiqueta} já foi usada no recebimento "
+                f"{usada.conferencia.devolucao.codigo_processo}. Use outra etiqueta."
             )
 
         return VolumeConferencia.objects.create(

@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% load portal %}
+
+{% block title %}
+Divergências {{ devolucao.codigo_processo }}
+{% endblock %}
+
+{% block content %}
+
+<a class="voltar" href="{% url 'analisar_divergencias' %}">← Análise de Divergências</a>
+
+<div class="card">
+
+    <div class="card-cabecalho">
+        <h1>{{ devolucao.codigo_processo }}</h1>
+        <div class="acoes">
+            <a class="btn btn-secundario" href="{% url 'visualizar_devolucao' devolucao.id %}">Ver devolução</a>
+            {% if analise.status_conferencia %}
+            <a class="btn btn-secundario" href="{% url 'conferencia' devolucao.id %}">Ver conferência</a>
+            {% endif %}
+            {% if analise.tem_xml %}
+            <form method="post">
+                {% csrf_token %}
+                <button class="btn" type="submit">Gravar análise do XML</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <p>
+        {{ devolucao.loja }}
+        {% if devolucao.solicitacao_origem %} · Solicitação {{ devolucao.solicitacao_origem.codigo }}{% endif %}
+        · {{ devolucao.data_solicitacao|date:"d/m/Y" }}
+        · {% selo_status devolucao.status devolucao.get_status_display %}
+    </p>
+
+    <p class="conferencia-resumo">
+        Situação: {% selo_status analise.situacao analise.situacao_texto %} ·
+        Solicitado: {{ analise.pecas_solicitadas }} peça{{ analise.pecas_solicitadas|pluralize }} ·
+        Fiscal (XML): {% if analise.pecas_fiscal is None %}sem XML{% else %}{{ analise.pecas_fiscal }}{% endif %} ·
+        Físico: {% if analise.pecas_fisico is None %}não conferido{% else %}{{ analise.pecas_fisico }}{% if analise.status_conferencia != "CONCLUIDA" %} (conferência em andamento){% endif %}{% endif %}
+    </p>
+
+    <p class="divergencia-legenda">
+        <span class="falha-nota">Nota</span> fiscal (XML) diferente do solicitado ·
+        <span class="falha-fisico">Físico</span> bipado diferente da nota{% if not analise.tem_xml %} (sem XML, comparado ao solicitado){% endif %}
+    </p>
+
+</div>
+
+<div class="card">
+
+    <h2>Por SKU</h2>
+
+    <div class="tabela-rolagem">
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>SKU</th>
+                <th>EAN</th>
+                <th>Família</th>
+                <th class="centro">Solicitado</th>
+                <th class="centro">Fiscal (XML)</th>
+                <th class="centro">Físico (bipado)</th>
+                <th>Caixas</th>
+                <th>Onde está a falha</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for linha in analise.linhas %}
+            <tr class="{% if linha.falha_nota or linha.falha_fisico %}linha-falha{% endif %}">
+                <td>{% if linha.nao_cadastrado %}EAN não cadastrado{% else %}{{ linha.sku }}{% endif %}</td>
+                <td>{{ linha.ean|default:"-" }}</td>
+                <td>{{ linha.familia|default:"-" }}</td>
+                <td class="centro">{{ linha.solicitado }}</td>
+                <td class="centro{% if linha.falha_nota %} celula-falha{% endif %}">{% if linha.fiscal is None %}-{% else %}{{ linha.fiscal }}{% endif %}</td>
+                <td class="centro{% if linha.falha_fisico %} celula-falha{% endif %}">{% if linha.fisico is None %}-{% else %}{{ linha.fisico }}{% endif %}</td>
+                <td>{{ linha.caixas|join:", "|default:"-" }}</td>
+                <td>
+                    {% if linha.falha_nota %}<span class="falha-nota">Nota</span> {% if linha.fiscal > linha.solicitado %}+{% endif %}{{ linha.fiscal|subtract:linha.solicitado }} vs. solicitado{% endif %}
+                    {% if linha.falha_nota and linha.falha_fisico %}<br>{% endif %}
+                    {% if linha.falha_fisico %}<span class="falha-fisico">Físico</span> {% if analise.tem_xml %}{% if linha.fisico > linha.fiscal %}+{% endif %}{{ linha.fisico|subtract:linha.fiscal }} vs. nota{% else %}{% if linha.fisico > linha.solicitado %}+{% endif %}{{ linha.fisico|subtract:linha.solicitado }} vs. solicitado{% endif %}{% endif %}
+                    {% if not linha.falha_nota and not linha.falha_fisico %}OK{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="vazio">Nenhum item nesta devolução.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+</div>
+
+{% endblock %}

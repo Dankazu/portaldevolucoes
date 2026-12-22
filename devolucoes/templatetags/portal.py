@@ -16,6 +16,7 @@ TONS = {
     "aviso": {
         "EM_ANALISE", "AG_APROVACAO", "PENDENTE", "VALIDACAO_XML",
         "CONFERENCIA", "EM_ANDAMENTO",
+        "AGUARDANDO_XML", "AGUARDANDO_CONFERENCIA", "EM_CONFERENCIA",
     },
 }
 
@@ -31,3 +32,12 @@ def status_tom(codigo):
 @register.inclusion_tag("_status.html")
 def selo_status(codigo, texto):
     return {"tom": status_tom(codigo), "texto": texto}
+
+
+@register.filter
+def subtract(valor, outro):
+    """Diferença entre duas quantidades ({{ a|subtract:b }} = a - b)."""
+    try:
+        return int(valor) - int(outro)
+    except (TypeError, ValueError):
+        return ""

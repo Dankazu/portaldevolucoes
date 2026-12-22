@@ -7,86 +7,118 @@ Divergências
 
 {% block content %}
 
-<div class="card card-form">
-
-    <div class="page-title">
-
-        <h1>
-
-            Análise de Divergências
-
-        </h1>
-
-    </div>
-
-    <form method="post">
-
-        {% csrf_token %}
-
-        {{ form.as_p }}
-
-        <button
-            class="btn"
-            type="submit"
-        >
-
-            Analisar
-
-        </button>
-
-    </form>
-
+<div class="page-title">
+    <h1>Análise de Divergências</h1>
+    <p>Solicitado × fiscal (XML) × físico (bipado no CD), por devolução. Abra uma para ver SKU a SKU onde está a falha.</p>
 </div>
-
-{% if resultado %}
 
 <div class="card">
 
-    <h2>Resultado</h2>
+    <form method="get" class="filtros">
+        <div>
+            <label for="f-q">Buscar</label>
+            <input type="search" name="q" id="f-q" value="{{ filtros.q }}" placeholder="Devolução, NF, solicitação ou loja">
+        </div>
+        <div>
+            <label for="f-situacao">Situação</label>
+            <select name="situacao" id="f-situacao">
+                <option value="">Todas</option>
+                {% for codigo, texto in situacoes %}
+                <option value="{{ codigo }}"{% if filtros.situacao == codigo %} selected{% endif %}>{{ texto }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="f-status">Status da devolução</label>
+            <select name="status" id="f-status">
+                <option value="">Todos</option>
+                {% for codigo, texto in status_choices %}
+                <option value="{{ codigo }}"{% if filtros.status == codigo %} selected{% endif %}>{{ texto }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="f-loja">Loja</label>
+            <select name="loja" id="f-loja">
+                <option value="">Todas</option>
+                {% for loja in lojas %}
+                <option value="{{ loja.id }}"{% if filtros.loja == loja.id|stringformat:"d" %} selected{% endif %}>{{ loja }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="f-de">De</label>
+            <input type="date" name="de" id="f-de" value="{{ filtros.de }}">
+        </div>
+        <div>
+            <label for="f-ate">Até</label>
+            <input type="date" name="ate" id="f-ate" value="{{ filtros.ate }}">
+        </div>
+        <div class="filtros-acoes">
+            <button class="btn" type="submit">Filtrar</button>
+            <a class="btn btn-secundario" href="{% url 'analisar_divergencias' %}">Limpar</a>
+        </div>
+    </form>
 
-    <p>
-        Corretos: {{ resultado.ok }} |
-        Divergentes: {{ resultado.divergente }} |
-        Ausentes no XML: {{ resultado.nao_encontrado }} |
-        Somente no XML: {{ resultado.apenas_xml }}
+    <p class="filtros-total">
+        {{ total }} devoluç{{ total|pluralize:"ão,ões" }}
+        {% if limite_atingido %}(entre as mais recentes; refine a busca para ver as antigas){% endif %}
     </p>
 
     <div class="tabela-rolagem">
-
-        <table class="tabela-resultado">
-
-            <thead>
-                <tr>
-                    <th>SKU</th>
-                    <th>Qtd. solicitada</th>
-                    <th>Qtd. XML</th>
-                    <th>Resultado</th>
-                </tr>
-            </thead>
-
-            <tbody>
-
-                {% for divergencia in divergencias %}
-
-                <tr>
-                    <td>{{ divergencia.sku }}</td>
-                    <td>{{ divergencia.quantidade_planilha }}</td>
-                    <td>{{ divergencia.quantidade_xml }}</td>
-                    <td class="{% if divergencia.status == 'OK' %}resultado-ok{% else %}resultado-erro{% endif %}">
-                        {% selo_status divergencia.status divergencia.get_status_display %}
-                    </td>
-                </tr>
-
-                {% endfor %}
-
-            </tbody>
-
-        </table>
-
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>Devolução</th>
+                <th>Loja</th>
+                <th>Data</th>
+                <th>Status</th>
+                <th class="centro">SKUs</th>
+                <th class="centro">Solicitado</th>
+                <th class="centro">Fiscal (XML)</th>
+                <th class="centro">Físico</th>
+                <th>Situação</th>
+                <th>Onde está a falha</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for linha in pagina %}
+            <tr>
+                <td><a href="{% url 'divergencias_devolucao' linha.devolucao.id %}">{{ linha.devolucao.codigo_processo }}</a></td>
+                <td>{{ linha.devolucao.loja }}</td>
+                <td>{{ linha.devolucao.data_solicitacao|date:"d/m/Y" }}</td>
+                <td>{% selo_status linha.devolucao.status linha.devolucao.get_status_display %}</td>
+                <td class="centro">{{ linha.skus }}</td>
+                <td class="centro">{{ linha.pecas_solicitadas }}</td>
+                <td class="centro">{% if linha.pecas_fiscal is None %}-{% else %}{{ linha.pecas_fiscal }}{% endif %}</td>
+                <td class="centro">{% if linha.pecas_fisico is None %}-{% else %}{{ linha.pecas_fisico }}{% endif %}</td>
+                <td>{% selo_status linha.situacao linha.situacao_texto %}</td>
+                <td>
+                    {% if linha.falhas_nota %}Nota: {{ linha.falhas_nota }} SKU{{ linha.falhas_nota|pluralize }}{% endif %}
+                    {% if linha.falhas_nota and linha.falhas_fisico %} · {% endif %}
+                    {% if linha.falhas_fisico %}Físico: {{ linha.falhas_fisico }} SKU{{ linha.falhas_fisico|pluralize }}{% endif %}
+                    {% if not linha.falhas_nota and not linha.falhas_fisico %}-{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="10" class="vazio">Nenhuma devolução encontrada.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
     </div>
 
-</div>
+    {% if pagina.paginator.num_pages > 1 %}
+    <nav class="paginacao" aria-label="Páginas">
+        {% if pagina.has_previous %}
+        <a class="btn btn-secundario btn-pequeno" href="?{% if parametros %}{{ parametros }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">← Anterior</a>
+        {% endif %}
+        <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}
+        <a class="btn btn-secundario btn-pequeno" href="?{% if parametros %}{{ parametros }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">Próxima →</a>
+        {% endif %}
+    </nav>
+    {% endif %}
 
-{% endif %}
+</div>
 
 {% endblock %}

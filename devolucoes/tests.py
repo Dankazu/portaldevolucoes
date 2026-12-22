@@ -328,8 +328,9 @@ class FluxoTests(FluxoBase):
             nota([("84263704", 5)], "11"),
         )
         resposta = self.client.post(
-            reverse("analisar_divergencias"), {"devolucao": devolucao.id}
+            reverse("divergencias_devolucao", args=[devolucao.id]), follow=True
         )
+        self.assertContains(resposta, "Análise do XML gravada")
         self.assertContains(resposta, "84263704")
         self.assertEqual(
             list(devolucao.divergencia_set.order_by("sku").values_list(
@@ -383,7 +384,7 @@ class FluxoTests(FluxoBase):
     def test_divergencias_sem_xml(self):
         devolucao = self.aprovada()
         resposta = self.client.post(
-            reverse("analisar_divergencias"), {"devolucao": devolucao.id}
+            reverse("divergencias_devolucao", args=[devolucao.id]), follow=True
         )
         self.assertContains(resposta, "Importe o XML desta devolução")
         self.assertFalse(devolucao.divergencia_set.exists())
@@ -1061,10 +1062,10 @@ class PerfisTests(FluxoBase):
             reverse("validar_xml_devolucao", args=[devolucao.id]), follow=True
         )
         self.assertContains(resposta, "Validação concluída")
-        resposta = self.client.post(
-            reverse("analisar_divergencias"), {"devolucao": devolucao.id}
-        )
-        self.assertTrue(resposta.context["form"].is_valid())
+        lista = self.client.get(reverse("analisar_divergencias"))
+        self.assertContains(lista, devolucao.codigo_processo)
+        detalhe = self.client.get(reverse("divergencias_devolucao", args=[devolucao.id]))
+        self.assertEqual(detalhe.status_code, 200)
 
     def test_operador_e_conferente_nao_sao_avisados_por_falta_de_loja(self):
         for usuario in (self.operador, self.conferente):
@@ -1703,3 +1704,81 @@ class BipagemRapidaTests(FluxoBase):
         self.assertContains(resposta, "Esta conferência já foi concluída.")
         # Sem o formulário de bipagem, o portal.js recarrega a página.
         self.assertNotContains(resposta, "data-bipagem>")
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class DivergenciasTresViasTests(ConferenciaBase):
+    """Etiqueta de caixa única entre recebimentos e a análise
+    solicitado × fiscal (XML) × físico (bipado)."""
+
+    def test_etiqueta_nao_repete_em_outro_recebimento(self):
+        self.iniciar("CCG0000001")
+        self.bipar_cd("7799247047281")
+        self.encerrar()
+        self.client.force_login(self.admin)
+        outra = self.aprovada()
+        self.importar(outra, nota([("84263701", 2)], "91"))
+        self.client.force_login(self.conferente)
+        self.client.post(reverse("iniciar_conferencia", args=[outra.id]))
+        resposta = self.client.post(
+            reverse("bipar_peca", args=[outra.id]), {"codigo": "CCG0000001"}, follow=True
+        )
+        self.assertContains(resposta, "já foi usada no recebimento")
+        self.assertContains(resposta, self.devolucao.codigo_processo)
+        self.assertFalse(outra.conferencia.volumes.exists())
+        resposta = self.client.post(
+            reverse("bipar_peca", args=[outra.id]), {"codigo": "CCG0000002"}, follow=True
+        )
+        self.assertTrue(outra.conferencia.volumes.filter(etiqueta="CCG0000002").exists())
+
+    def test_mesma_etiqueta_na_mesma_conferencia_pede_reabrir(self):
+        self.iniciar("CCG0000001")
+        self.bipar_cd("7799247047281")
+        self.encerrar()
+        self.assertContains(self.bipar_cd("CCG0000001"), "use Reabrir")
+
+    def test_detalhe_mostra_onde_esta_a_falha(self):
+        # Solicitado: SKU1 x2, SKU2 x2, SKU3 x3. XML: SKU1 x2, SKU2 x2.
+        self.iniciar("CCG0000001")
+        self.bipar_cd("7799247047281", 2)
+        self.bipar_cd("7799247047282", 1)
+        self.client.force_login(self.operador)
+        resposta = self.client.get(reverse("divergencias_devolucao", args=[self.devolucao.id]))
+        linhas = {l["sku"]: l for l in resposta.context["analise"]["linhas"]}
+        self.assertEqual(
+            (linhas["84263701"]["solicitado"], linhas["84263701"]["fiscal"], linhas["84263701"]["fisico"]),
+            (2, 2, 2),
+        )
+        self.assertFalse(linhas["84263701"]["falha_nota"] or linhas["84263701"]["falha_fisico"])
+        self.assertEqual(linhas["84263701"]["caixas"], ["CCG0000001"])
+        self.assertTrue(linhas["84263702"]["falha_fisico"])
+        self.assertFalse(linhas["84263702"]["falha_nota"])
+        self.assertTrue(linhas["84263703"]["falha_nota"])
+        self.assertEqual(linhas["84263703"]["fiscal"], 0)
+        self.assertEqual(resposta.context["analise"]["situacao"], "DIVERGENTE")
+
+    def test_lista_filtra_por_situacao_busca_e_loja(self):
+        self.client.force_login(self.operador)
+        url = reverse("analisar_divergencias")
+        codigo = self.devolucao.codigo_processo
+        self.assertContains(self.client.get(url), codigo)
+        self.assertContains(self.client.get(url, {"situacao": "DIVERGENTE"}), codigo)
+        self.assertNotContains(self.client.get(url, {"situacao": "OK"}), codigo)
+        self.assertContains(self.client.get(url, {"q": codigo}), codigo)
+        self.assertContains(self.client.get(url, {"q": "1"}), codigo)
+        self.assertNotContains(self.client.get(url, {"q": "nada-disso"}), codigo)
+        self.assertContains(self.client.get(url, {"loja": self.loja.id}), codigo)
+        outra = Loja.objects.create(numero_loja="2", nome_loja="Loja 2")
+        self.assertNotContains(self.client.get(url, {"loja": outra.id}), codigo)
+        self.assertContains(self.client.get(url, {"de": "x", "ate": "2999-01-01"}), codigo)
+        self.assertNotContains(self.client.get(url, {"de": "2999-01-01"}), codigo)
+
+    def test_conferente_e_loja_nao_abrem(self):
+        for usuario in (self.conferente, self.comum):
+            self.client.force_login(usuario)
+            for url in (
+                reverse("analisar_divergencias"),
+                reverse("divergencias_devolucao", args=[self.devolucao.id]),
+            ):
+                with self.subTest(usuario=usuario.username, url=url):
+                    self.assertEqual(self.client.get(url).status_code, 302)

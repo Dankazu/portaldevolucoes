@@ -3,7 +3,8 @@ from functools import wraps
 
 from django.contrib import messages
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from django.core.paginator import Paginator
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -11,7 +12,6 @@ from django.views.decorators.http import require_POST
 from .forms import (
     DevolucaoForm,
     ImportarXMLForm,
-    AnaliseDivergenciaForm,
     ImportarProdutosForm,
     SolicitacaoDevolucaoForm,
     ImportarXMLDevolucaoForm,
@@ -34,6 +34,7 @@ from .models import (
 from .acesso import (
     devolucoes_visiveis,
     loja_do_usuario,
+    lojas_visiveis,
     pode_decidir,
     pode_tratar_xml,
     sem_loja,
@@ -47,6 +48,11 @@ from .services.importar_produtos import (
 
 from .services.comparador import (
     gerar_divergencias
+)
+
+from .services.divergencias import (
+    SITUACOES as SITUACOES_DIVERGENCIA,
+    analisar as analisar_tres_vias,
 )
 
 from .services.importar_xml import (
@@ -298,63 +304,119 @@ def importar_xml(request):
 
 @somente_quem_trata_xml
 def analisar_divergencias(request):
+    """Lista das devoluções com a comparação solicitado × fiscal (XML) ×
+    físico (bipado), com busca e filtros, no estilo da tela Devoluções."""
 
-    resultado = None
+    filtros = {
+        chave: (request.GET.get(chave) or "").strip()
+        for chave in ("q", "status", "loja", "situacao", "de", "ate")
+    }
 
-    divergencias = []
+    devolucoes = (
+        devolucoes_visiveis(request.user)
+        .select_related("loja", "conferencia")
+        .order_by("-criado_em")
+    )
 
-    if request.method == "POST":
-
-        form = AnaliseDivergenciaForm(
-            request.POST,
-            user=request.user
+    if filtros["q"]:
+        termo = filtros["q"]
+        devolucoes = devolucoes.filter(
+            Q(codigo_processo__icontains=termo)
+            | Q(nota_fiscal_origem__icontains=termo)
+            | Q(loja__numero_loja=termo)
+            | Q(loja__nome_loja__icontains=termo)
+            | Q(solicitacao_origem__codigo__icontains=termo)
         )
 
-        if form.is_valid():
+    if filtros["status"]:
+        devolucoes = devolucoes.filter(status=filtros["status"])
 
-            devolucao = form.cleaned_data[
-                "devolucao"
-            ]
+    if filtros["loja"].isdigit():
+        devolucoes = devolucoes.filter(loja_id=int(filtros["loja"]))
 
-            if ItemXMLOrigem.objects.filter(
-                devolucao=devolucao
-            ).exists():
+    for chave, campo in (("de", "data_solicitacao__gte"), ("ate", "data_solicitacao__lte")):
+        try:
+            data = date.fromisoformat(filtros[chave]) if filtros[chave] else None
+        except ValueError:
+            data = None
+            filtros[chave] = ""
+        if data:
+            devolucoes = devolucoes.filter(**{campo: data})
 
-                resultado = gerar_divergencias(
-                    devolucao
-                )
+    # A situação é calculada (três vias): filtra sobre as mais recentes.
+    devolucoes = list(devolucoes[:LIMITE_ANALISE_DIVERGENCIAS])
+    analise = analisar_tres_vias(devolucoes)
 
-            else:
+    linhas = [
+        {"devolucao": devolucao, **analise[devolucao.id]}
+        for devolucao in devolucoes
+        if not filtros["situacao"] or analise[devolucao.id]["situacao"] == filtros["situacao"]
+    ]
 
-                messages.error(
-                    request,
-                    "Importe o XML desta devolução antes de analisar."
-                )
+    pagina = Paginator(linhas, 50).get_page(request.GET.get("pagina"))
 
-            divergencias = (
-                Divergencia.objects
-                .filter(
-                    devolucao=devolucao
-                )
-                .order_by(
-                    "status",
-                    "sku"
-                )
-            )
-
-    else:
-
-        form = AnaliseDivergenciaForm(user=request.user)
+    parametros = request.GET.copy()
+    parametros.pop("pagina", None)
 
     return render(
         request,
         "devolucoes/divergencias.html",
         {
-            "form": form,
-            "resultado": resultado,
-            "divergencias": divergencias
+            "pagina": pagina,
+            "total": len(linhas),
+            "limite_atingido": len(devolucoes) == LIMITE_ANALISE_DIVERGENCIAS,
+            "filtros": filtros,
+            "parametros": parametros.urlencode(),
+            "status_choices": Devolucao.STATUS_CHOICES,
+            "situacoes": SITUACOES_DIVERGENCIA.items(),
+            "lojas": lojas_visiveis(request.user),
         }
     )
+
+
+LIMITE_ANALISE_DIVERGENCIAS = 1000
+
+
+@somente_quem_trata_xml
+def divergencias_devolucao(request, devolucao_id):
+    """Uma devolução, SKU a SKU: solicitado × fiscal × físico e onde está
+    a falha. "Gravar análise do XML" registra o histórico de divergências
+    (solicitado × XML), como a validação."""
+
+    devolucao = get_object_or_404(
+        devolucoes_visiveis(request.user).select_related(
+            "loja", "conferencia", "solicitacao_origem"
+        ),
+        id=devolucao_id
+    )
+
+    if request.method == "POST":
+
+        if ItemXMLOrigem.objects.filter(devolucao=devolucao).exists():
+            resultado = gerar_divergencias(devolucao)
+            messages.success(
+                request,
+                f"Análise do XML gravada. Corretos: {resultado['ok']} | "
+                f"Divergentes: {resultado['divergente']} | "
+                f"Ausentes no XML: {resultado['nao_encontrado']} | "
+                f"Somente no XML: {resultado['apenas_xml']}"
+            )
+        else:
+            messages.error(request, "Importe o XML desta devolução antes de analisar.")
+
+        return redirect("divergencias_devolucao", devolucao_id=devolucao.id)
+
+    analise = analisar_tres_vias([devolucao], com_linhas=True)[devolucao.id]
+
+    return render(
+        request,
+        "devolucoes/divergencias_devolucao.html",
+        {
+            "devolucao": devolucao,
+            "analise": analise,
+        }
+    )
+
 
 @somente_administrador
 def importar_produtos_view(request):

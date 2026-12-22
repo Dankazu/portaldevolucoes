@@ -32,6 +32,12 @@ urlpatterns = [
     ),
 
     path(
+        "devolucoes/divergencias/<int:devolucao_id>/",
+        views.divergencias_devolucao,
+        name="divergencias_devolucao"
+    ),
+
+    path(
         "produtos/importar/",
         views.importar_produtos_view,
         name="importar_produtos"
