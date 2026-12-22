@@ -66,7 +66,19 @@ Divergências
     </p>
 
     <div class="tabela-rolagem">
-    <table class="tabela">
+    <table class="tabela tabela-divergencias">
+        <colgroup>
+            <col style="width:130px">
+            <col style="width:200px">
+            <col style="width:95px">
+            <col style="width:150px">
+            <col style="width:65px">
+            <col style="width:110px">
+            <col style="width:100px">
+            <col style="width:75px">
+            <col style="width:170px">
+            <col style="width:180px">
+        </colgroup>
         <thead>
             <tr>
                 <th>Devolução</th>
@@ -84,21 +96,16 @@ Divergências
         <tbody>
             {% for linha in pagina %}
             <tr>
-                <td><a href="{% url 'divergencias_devolucao' linha.devolucao.id %}">{{ linha.devolucao.codigo_processo }}</a></td>
-                <td>{{ linha.devolucao.loja }}</td>
+                <td title="{{ linha.devolucao.codigo_processo }}"><a href="{% url 'divergencias_devolucao' linha.devolucao.id %}">{{ linha.devolucao.codigo_processo }}</a></td>
+                <td title="{{ linha.devolucao.loja }}">{{ linha.devolucao.loja }}</td>
                 <td>{{ linha.devolucao.data_solicitacao|date:"d/m/Y" }}</td>
-                <td>{% selo_status linha.devolucao.status linha.devolucao.get_status_display %}</td>
+                <td title="{{ linha.devolucao.get_status_display }}">{% selo_status linha.devolucao.status linha.devolucao.get_status_display %}</td>
                 <td class="centro">{{ linha.skus }}</td>
                 <td class="centro">{{ linha.pecas_solicitadas }}</td>
                 <td class="centro">{% if linha.pecas_fiscal is None %}-{% else %}{{ linha.pecas_fiscal }}{% endif %}</td>
                 <td class="centro">{% if linha.pecas_fisico is None %}-{% else %}{{ linha.pecas_fisico }}{% endif %}</td>
-                <td>{% selo_status linha.situacao linha.situacao_texto %}</td>
-                <td>
-                    {% if linha.falhas_nota %}Nota: {{ linha.falhas_nota }} SKU{{ linha.falhas_nota|pluralize }}{% endif %}
-                    {% if linha.falhas_nota and linha.falhas_fisico %} · {% endif %}
-                    {% if linha.falhas_fisico %}Físico: {{ linha.falhas_fisico }} SKU{{ linha.falhas_fisico|pluralize }}{% endif %}
-                    {% if not linha.falhas_nota and not linha.falhas_fisico %}-{% endif %}
-                </td>
+                <td title="{{ linha.situacao_texto }}">{% selo_status linha.situacao linha.situacao_texto %}</td>
+                <td title="{{ linha.onde_falha }}">{{ linha.onde_falha }}</td>
             </tr>
             {% empty %}
             <tr><td colspan="10" class="vazio">Nenhuma devolução encontrada.</td></tr>

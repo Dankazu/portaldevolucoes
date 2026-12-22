@@ -1876,3 +1876,16 @@ dialog.confirmar::backdrop{
     font-size:.85rem;
     color:#6b6b6b;
 }
+
+/* Lista de divergências: colunas fixas, uma linha por célula */
+.tabela-divergencias{
+    table-layout:fixed;
+    min-width:1275px;
+}
+
+.tabela-divergencias th,
+.tabela-divergencias td{
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+}

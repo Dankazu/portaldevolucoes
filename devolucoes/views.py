@@ -348,7 +348,11 @@ def analisar_divergencias(request):
     analise = analisar_tres_vias(devolucoes)
 
     linhas = [
-        {"devolucao": devolucao, **analise[devolucao.id]}
+        {
+            "devolucao": devolucao,
+            **analise[devolucao.id],
+            "onde_falha": _onde_esta_a_falha(analise[devolucao.id]),
+        }
         for devolucao in devolucoes
         if not filtros["situacao"] or analise[devolucao.id]["situacao"] == filtros["situacao"]
     ]
@@ -375,6 +379,14 @@ def analisar_divergencias(request):
 
 
 LIMITE_ANALISE_DIVERGENCIAS = 1000
+
+
+def _onde_esta_a_falha(resumo):
+    partes = []
+    for rotulo, chave in (("Nota", "falhas_nota"), ("Físico", "falhas_fisico")):
+        if resumo[chave]:
+            partes.append(f"{rotulo}: {resumo[chave]} SKU{'s' if resumo[chave] > 1 else ''}")
+    return " · ".join(partes) or "-"
 
 
 @somente_quem_trata_xml
