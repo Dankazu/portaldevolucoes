@@ -404,8 +404,16 @@ ol.breadcrumbs{
         padding-right:32px;
     }
 
+    /* Um embaixo do outro: módulos e depois "Ações recentes".
+       Sem isso o painel fica por cima da lista no celular. */
+    .dashboard #content.colMS #content-main{
+        float:none;
+        width:auto;
+    }
+
     .dashboard #content.colMS #content-related{
         float:none;
+        clear:both;
         width:auto;
         margin:16px 0 0;
     }
@@ -757,6 +765,7 @@ ul.errorlist li{
         flex-wrap:nowrap;
         align-items:center;
         justify-content:space-between;
+        min-height:64px;
         padding-right:72px;
     }
 
