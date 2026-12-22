@@ -223,6 +223,10 @@
 
         <h2>Resultado da Validação</h2>
 
+        {% if pode_tratar_xml %}
+        <p><a class="btn btn-secundario" href="{% url 'divergencias_devolucao' devolucao.id %}">Solicitado × fiscal × físico</a></p>
+        {% endif %}
+
         {% with divergencias=devolucao.divergencia_set.all %}
 
         {% if divergencias %}
