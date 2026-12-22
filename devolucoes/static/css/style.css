@@ -1751,3 +1751,27 @@ dialog.confirmar::backdrop{
     color:#444;
     font-size:14px;
 }
+
+/* Caixa de busca acima de listas longas (campo Loja). */
+.busca-lista{
+    display:block;
+    width:100%;
+    box-sizing:border-box;
+    margin:0 0 8px;
+    padding:10px 12px;
+    border:1px solid #c9c9c9;
+    border-radius:6px;
+    font:inherit;
+    font-size:14px;
+}
+
+.busca-lista:focus{
+    outline:none;
+    border-color:#000;
+}
+
+.busca-lista-aviso{
+    margin:6px 0 0;
+    color:#b42318;
+    font-size:13px;
+}

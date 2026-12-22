@@ -97,4 +97,70 @@
             });
         });
     });
+
+    // BUSCA EM LISTAS (select com data-busca, como o campo Loja): uma caixa
+    // acima da lista filtra as opções. Número: lojas que começam com ele
+    // (e escolhe a exata). Texto: parte do nome, sem diferenciar acentos.
+    function normalizar(texto) {
+        return (texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    }
+
+    document.querySelectorAll("select[data-busca]").forEach(function (lista) {
+        const caixa = document.createElement("input");
+        caixa.type = "search";
+        caixa.className = "busca-lista";
+        caixa.placeholder = lista.dataset.busca;
+        caixa.setAttribute("aria-label", lista.dataset.busca);
+        caixa.autocomplete = "off";
+        lista.parentNode.insertBefore(caixa, lista);
+
+        const opcoes = Array.from(lista.options).map(function (opcao) {
+            const texto = opcao.textContent;
+            return {
+                opcao: opcao,
+                numero: (texto.split(" - ")[0] || "").trim(),
+                texto: normalizar(texto),
+            };
+        });
+
+        const aviso = document.createElement("p");
+        aviso.className = "busca-lista-aviso";
+        aviso.hidden = true;
+        aviso.textContent = "Nenhuma loja encontrada.";
+        lista.parentNode.insertBefore(aviso, lista.nextSibling);
+
+        caixa.addEventListener("input", function () {
+            const termo = normalizar(caixa.value);
+            const soNumero = /^\d+$/.test(termo);
+            let visiveis = 0;
+            let exata = null;
+
+            opcoes.forEach(function (item) {
+                if (!item.opcao.value) { item.opcao.hidden = false; return; }
+                const combina = !termo
+                    || (soNumero ? item.numero.startsWith(termo) : item.texto.includes(termo));
+                item.opcao.hidden = !combina;
+                item.opcao.disabled = !combina;
+                if (combina) {
+                    visiveis += 1;
+                    if (soNumero && item.numero === termo) exata = item.opcao;
+                }
+            });
+
+            const unica = visiveis === 1
+                ? opcoes.find(function (item) { return item.opcao.value && !item.opcao.hidden; })
+                : null;
+
+            if (exata) lista.value = exata.value;
+            else if (unica) lista.value = unica.opcao.value;
+            else if (lista.selectedOptions[0] && lista.selectedOptions[0].hidden) lista.value = "";
+
+            aviso.hidden = !termo || visiveis > 0;
+        });
+
+        // Enter na busca não envia o formulário: só confirma a escolha.
+        caixa.addEventListener("keydown", function (evento) {
+            if (evento.key === "Enter") { evento.preventDefault(); lista.focus(); }
+        });
+    });
 })();

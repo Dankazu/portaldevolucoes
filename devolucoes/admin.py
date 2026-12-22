@@ -128,9 +128,8 @@ class LojaAdmin(PadraoAdmin):
         "ativo",
     )
 
-    ordering = (
-        "numero_loja",
-    )
+    # Mesma ordem numérica do cadastro (2, 19, 20...), não como texto.
+    ordering = Loja._meta.ordering
 
     # Até 5 MB: a Listado_Tiendas tem poucas centenas de linhas.
     TAMANHO_MAXIMO_PLANILHA = 5 * 1024 * 1024

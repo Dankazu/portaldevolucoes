@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.db.models.functions import Length
 
 import re
 
@@ -26,7 +27,9 @@ class Loja(models.Model):
     class Meta:
         verbose_name = "Loja"
         verbose_name_plural = "Lojas"
-        ordering = ["numero_loja"]
+        # Número em ordem crescente (2, 19, 20, 21), não como texto
+        # (19, 2, 20): primeiro pelo tamanho, depois pelo número.
+        ordering = [Length("numero_loja"), "numero_loja"]
 
     def __str__(self):
         return f"{self.numero_loja} - {self.nome_loja}"
@@ -57,6 +60,7 @@ class PerfilUsuario(models.Model):
         max_length=20,
         choices=PAPEIS,
         default=LOJA,
+        db_default=LOJA,
         verbose_name="perfil"
     )
 
@@ -405,6 +409,7 @@ class ItemXMLOrigem(models.Model):
         max_length=64,
         blank=True,
         default="",
+        db_default="",
         db_index=True,
         verbose_name="chave da nota"
     )
@@ -616,9 +621,12 @@ class SolicitacaoDevolucao(models.Model):
         verbose_name="decidido em"
     )
 
+    # db_default: o banco preenche sozinho se uma versão anterior do
+    # código gravar sem este campo (por exemplo, durante um deploy).
     justificativa_reprovacao = models.TextField(
         blank=True,
         default="",
+        db_default="",
         verbose_name="justificativa da reprovação"
     )
 

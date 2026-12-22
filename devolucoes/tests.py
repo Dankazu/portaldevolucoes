@@ -1243,3 +1243,95 @@ class ConferenciaFisicaTests(FluxoBase):
         self.assertContains(self.client.get(reverse("home")), 'href="/conferencia/"')
         tela = self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
         self.assertContains(tela, "Conferir no CD")
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class CorrecoesTestesDoDanTests(TestCase):
+    """500 em Nova Solicitação, ordem das lojas e busca no campo Loja."""
+
+    def setUp(self):
+        for numero, nome in (
+            ("19", "TM Shopping D"), ("2", "TM Centro"), ("20", "TM Itaquera"),
+            ("21", "TM Mooca Plaza Shopping"), ("100", "TM Interior"),
+        ):
+            Loja.objects.create(numero_loja=numero, nome_loja=nome)
+        self.admin = User.objects.create_superuser("dan", password="x")
+        self.client.force_login(self.admin)
+
+    def test_admin_com_perfil_loja_sem_loja_cria_solicitacao(self):
+        """Superusuário salvo pelo admin com o inline vazio: papel Loja, sem loja."""
+        PerfilUsuario.objects.create(usuario=self.admin, papel=PerfilUsuario.LOJA, loja=None)
+        loja = Loja.objects.get(numero_loja="21")
+        resposta = self.client.post(reverse("nova_solicitacao"), {
+            "loja": loja.id, "motivo": "LOGISTICA", "observacao": "Teste",
+        })
+        solicitacao = SolicitacaoDevolucao.objects.get()
+        self.assertRedirects(
+            resposta, reverse("adicionar_item_solicitacao", args=[solicitacao.id])
+        )
+
+    def test_admin_sem_perfil_cria_solicitacao_como_o_dan(self):
+        self.assertFalse(PerfilUsuario.objects.filter(usuario=self.admin).exists())
+        loja = Loja.objects.get(numero_loja="21")
+        resposta = self.client.post(reverse("nova_solicitacao"), {
+            "loja": loja.id, "motivo": "LOGISTICA", "observacao": "Teste",
+        })
+        solicitacao = SolicitacaoDevolucao.objects.get()
+        self.assertRedirects(
+            resposta, reverse("adicionar_item_solicitacao", args=[solicitacao.id])
+        )
+        self.assertEqual(solicitacao.justificativa_reprovacao, "")
+
+    def test_banco_preenche_colunas_novas_se_codigo_antigo_gravar(self):
+        """A causa do 500: durante o deploy, o código anterior gravava sem
+        as colunas novas obrigatórias. Agora o próprio banco as preenche."""
+        from django.db import connection
+        from django.utils import timezone
+
+        loja = Loja.objects.get(numero_loja="21")
+        devolucao = Devolucao.objects.create(
+            codigo_processo="DEVLOG-0001", tipo="DEVLOG", loja=loja,
+            data_solicitacao="2026-12-22", criado_por=self.admin,
+        )
+        agora = timezone.now()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO devolucoes_solicitacaodevolucao "
+                "(codigo, loja_id, motivo, status, observacao, criado_por_id, criado_em) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                ["SOL-00099", loja.id, "LOGISTICA", "ABERTA", "Teste", self.admin.id, agora],
+            )
+            cursor.execute(
+                "INSERT INTO devolucoes_itemxmlorigem "
+                "(devolucao_id, numero_nf, sku, ean, cfop, quantidade, arquivo_xml, data_importacao) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                [devolucao.id, "10", "1", "2", "5202", 1, "nota.xml", agora],
+            )
+            cursor.execute(
+                "INSERT INTO devolucoes_perfilusuario (usuario_id, loja_id) VALUES (%s, %s)",
+                [User.objects.create_user("antigo").id, loja.id],
+            )
+        self.assertEqual(
+            SolicitacaoDevolucao.objects.get(codigo="SOL-00099").justificativa_reprovacao, ""
+        )
+        self.assertEqual(ItemXMLOrigem.objects.get().chave_nota, "")
+        self.assertEqual(PerfilUsuario.objects.get().papel, "LOJA")
+
+    def test_lojas_em_ordem_numerica(self):
+        esperado = ["2", "19", "20", "21", "100"]
+        self.assertEqual(
+            list(Loja.objects.values_list("numero_loja", flat=True)), esperado
+        )
+        tela = self.client.get(reverse("nova_solicitacao")).content.decode()
+        posicoes = [tela.index(f">{n} - ") for n in esperado]
+        self.assertEqual(posicoes, sorted(posicoes))
+        lista = self.client.get(reverse("admin:devolucoes_loja_changelist")).content.decode()
+        posicoes = [lista.index(f">{n}</a>") for n in esperado]
+        self.assertEqual(posicoes, sorted(posicoes))
+
+    def test_campo_loja_tem_busca(self):
+        for nome in ("nova_solicitacao", "nova_devolucao"):
+            self.assertContains(
+                self.client.get(reverse(nome)),
+                'data-busca="Buscar loja pelo número ou nome"',
+            )

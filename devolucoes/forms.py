@@ -12,6 +12,8 @@ class PorUsuarioMixin:
 
         if "loja" in self.fields:
             self.fields["loja"].queryset = lojas_visiveis(user)
+            # portal.js põe uma caixa de busca (número ou parte do nome).
+            self.fields["loja"].widget.attrs["data-busca"] = "Buscar loja pelo número ou nome"
 
         if "devolucao" in self.fields:
             self.fields["devolucao"].queryset = (
