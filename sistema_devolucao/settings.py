@@ -241,8 +241,46 @@ else:
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# Avisos do portal (ex.: devolução enviada ao financeiro) saem da caixa
+# avisos@, pela Locaweb (SSL na porta 465). A senha vem só da variável de
+# ambiente EMAIL_HOST_PASSWORD: sem ela, o portal funciona e não envia.
+AVISOS_EMAIL_USUARIO = os.environ.get('EMAIL_HOST_USER', 'avisos@grupomoonstar.com.br').strip()
+AVISOS_EMAIL_SENHA = os.environ.get('EMAIL_HOST_PASSWORD', '').strip()
+DEFAULT_FROM_EMAIL = os.environ.get(
+    'DEFAULT_FROM_EMAIL', f'Portal de Devoluções <{AVISOS_EMAIL_USUARIO}>'
+).strip()
+
+if AVISOS_EMAIL_SENHA:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': os.environ.get('EMAIL_HOST', 'email-ssl.com.br').strip(),
+                'port': int(os.environ.get('EMAIL_PORT', '465')),
+                'username': AVISOS_EMAIL_USUARIO,
+                'password': AVISOS_EMAIL_SENHA,
+                'use_ssl': True,
+                'timeout': 10,
+            },
+        },
+    }
+else:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }
+
+# Quem recebe o aviso de "Enviar ao financeiro": contas a receber e
+# administradores (separados por vírgula na variável, se mudar).
+FINANCEIRO_AVISO_PARA = [
+    email.strip()
+    for email in os.environ.get(
+        'FINANCEIRO_AVISO_PARA',
+        'kaelle.santos@bsg.global,aline.rego.ext@bsg.global,ludymila.lopes@bsg.global',
+    ).split(',')
+    if email.strip()
+]
+
+# Endereço do portal, para o link no aviso.
+PORTAL_URL = os.environ.get('PORTAL_URL', 'https://portaldevolucoes.vercel.app').strip()

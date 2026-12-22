@@ -2,7 +2,7 @@ from django.urls import path
 from django.conf import settings
 from django.conf.urls.static import static
 
-from . import views, views_conferencia, views_regras
+from . import views, views_conferencia, views_financeiro, views_regras
 
 
 urlpatterns = [
@@ -29,6 +29,32 @@ urlpatterns = [
         "devolucoes/divergencias/",
         views.analisar_divergencias,
         name="analisar_divergencias"
+    ),
+
+    path("financeiro/", views_financeiro.fila_financeiro, name="fila_financeiro"),
+
+    path(
+        "devolucoes/<int:devolucao_id>/nota-bsg/",
+        views_financeiro.anexar_nota_bsg_view,
+        name="anexar_nota_bsg"
+    ),
+
+    path(
+        "devolucoes/notas-bsg/<int:nota_id>/baixar/",
+        views_financeiro.baixar_nota_bsg,
+        name="baixar_nota_bsg"
+    ),
+
+    path(
+        "devolucoes/<int:devolucao_id>/enviar-ao-financeiro/",
+        views_financeiro.enviar_ao_financeiro_view,
+        name="enviar_ao_financeiro"
+    ),
+
+    path(
+        "devolucoes/<int:devolucao_id>/encontro-de-contas/",
+        views_financeiro.encontro_de_contas,
+        name="encontro_de_contas"
     ),
 
     path(

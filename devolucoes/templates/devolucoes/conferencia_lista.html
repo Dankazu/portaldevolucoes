@@ -33,7 +33,7 @@ Conferência física
             <tr>
                 <td><a href="{% url 'conferencia' devolucao.id %}">{{ devolucao.codigo_processo }}</a></td>
                 <td>{{ devolucao.loja }}</td>
-                <td>{% selo_status devolucao.status devolucao.get_status_display %}</td>
+                <td>{% selo_devolucao devolucao %}</td>
                 <td>
                     {% if devolucao.conferencia %}
                         {% if devolucao.conferencia.status == "CONCLUIDA" %}

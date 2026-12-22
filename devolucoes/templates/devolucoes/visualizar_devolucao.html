@@ -26,7 +26,7 @@
 
         <p>
             <strong>Status:</strong>
-            {% selo_status devolucao.status devolucao.get_status_display %}
+            {% selo_devolucao devolucao %}
         </p>
 
         <p>
@@ -373,6 +373,90 @@
         {% endif %}
 
         {% endwith %}
+
+    </div>
+    {% endif %}
+
+    {% if etapa_financeira and not recebimento_cego %}
+    <!-- DEPOIS DA CONFERÊNCIA: NOTA BSG, COMPLEMENTAR E FINANCEIRO -->
+    <div class="card" id="financeiro">
+
+        <h2>Financeiro</h2>
+
+        <p><strong>Etapa:</strong> {% selo_devolucao devolucao %}</p>
+
+        {% if pendencia %}
+        <p>
+            Conferência no CD:
+            {% if pendencia.falta %}{{ pendencia.falta }} peça{{ pendencia.falta|pluralize }} a menos{% endif %}
+            {% if pendencia.falta and pendencia.sobra %} · {% endif %}
+            {% if pendencia.sobra %}{{ pendencia.sobra }} peça{{ pendencia.sobra|pluralize }} a mais{% endif %}
+            {% if not pendencia.falta and not pendencia.sobra %}igual ao fiscal{% endif %}
+        </p>
+        {% endif %}
+
+        {% if devolucao.status == "AG_NOTA_COMPLEMENTAR" %}
+        <p>A loja devolveu a mais do que faturou. Importe a nota complementar: <em>Importar XML → Nota complementar</em>. O portal recalcula a conferência sem refazer a bipagem.</p>
+        {% if pode_tratar_xml %}<p><a class="btn" href="{% url 'importar_xml_devolucao' devolucao.id %}">Importar nota complementar</a></p>{% endif %}
+        {% endif %}
+
+        {% if devolucao.status == "AG_NOTA_BSG" %}
+        <p>A loja devolveu a menos do que faturou. Anexe a nota fiscal da BSG em XML.</p>
+        {% endif %}
+
+        {% if pode_enviar_financeiro and devolucao.status == "AG_NOTA_BSG" %}
+        <form class="form-nota-bsg" method="post" enctype="multipart/form-data" action="{% url 'anexar_nota_bsg' devolucao.id %}">
+            {% csrf_token %}
+            <label for="arquivo_xml_bsg">Nota fiscal da BSG (XML)</label>
+            <input type="file" name="arquivo_xml" id="arquivo_xml_bsg" accept=".xml,text/xml,application/xml" required>
+            <button class="btn" type="submit">Anexar nota da BSG</button>
+        </form>
+        {% endif %}
+
+        {% if notas_bsg %}
+        <p><strong>Notas da BSG:</strong></p>
+        <ul>
+            {% for nota in notas_bsg %}
+            <li>
+                NF {{ nota.numero_nf|default:"-" }} · {{ nota.pecas }} peça{{ nota.pecas|pluralize }} ·
+                {% if pode_enviar_financeiro %}<a href="{% url 'baixar_nota_bsg' nota.id %}">{{ nota.arquivo }}</a>{% else %}{{ nota.arquivo }}{% endif %}
+                · {{ nota.anexada_em|date:"d/m/Y H:i" }} · {{ nota.anexada_por.get_full_name|default:nota.anexada_por.username }}
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if devolucao.status == "PRONTA_FINANCEIRO" and pode_enviar_financeiro %}
+        <form method="post" action="{% url 'enviar_ao_financeiro' devolucao.id %}">
+            {% csrf_token %}
+            <button class="btn" type="submit">Enviar ao financeiro</button>
+        </form>
+        {% endif %}
+
+        {% if financeiro %}
+        <p>
+            <strong>Enviada ao financeiro:</strong>
+            {{ financeiro.enviada_em|date:"d/m/Y H:i" }} · {{ financeiro.enviada_por.get_full_name|default:financeiro.enviada_por.username }}
+        </p>
+        {% if financeiro.concluida_em %}
+        <p>
+            <strong>Encontro de contas feito:</strong>
+            {{ financeiro.concluida_em|date:"d/m/Y H:i" }} · {{ financeiro.concluida_por.get_full_name|default:financeiro.concluida_por.username }}
+            {% if financeiro.valor is not None %} · R$ {{ financeiro.valor }}{% endif %}
+            {% if financeiro.data_encontro %} · data {{ financeiro.data_encontro|date:"d/m/Y" }}{% endif %}
+        </p>
+        {% if financeiro.observacao %}<p>{{ financeiro.observacao|linebreaksbr }}</p>{% endif %}
+        {% elif pode_fazer_encontro_de_contas %}
+        <form class="form-encontro" method="post" action="{% url 'encontro_de_contas' devolucao.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="voltar" value="devolucao">
+            <input type="text" name="valor" inputmode="decimal" placeholder="Valor (opcional)" aria-label="Valor">
+            <input type="date" name="data_encontro" aria-label="Data do encontro de contas">
+            <input type="text" name="observacao" maxlength="2000" placeholder="Observação (opcional)" aria-label="Observação">
+            <button class="btn" type="submit">Encontro de contas feito</button>
+        </form>
+        {% endif %}
+        {% endif %}
 
     </div>
     {% endif %}

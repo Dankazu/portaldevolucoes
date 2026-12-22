@@ -19,6 +19,8 @@ from .models import (
     Devolucao,
     ImportacaoXML,
     NotaXML,
+    NotaBSG,
+    EtapaFinanceira,
     ItemDevolucao,
     ItemXMLOrigem,
     Divergencia,
@@ -293,6 +295,21 @@ class NotaXMLInline(SomenteLeituraInline):
     readonly_fields = fields
 
 
+class NotaBSGInline(SomenteLeituraInline):
+    model = NotaBSG
+    fields = ("numero_nf", "arquivo", "pecas", "anexada_por", "anexada_em")
+    readonly_fields = fields
+
+
+class EtapaFinanceiraInline(SomenteLeituraInline):
+    model = EtapaFinanceira
+    fields = (
+        "enviada_por", "enviada_em", "aviso_enviado_para",
+        "concluida_por", "concluida_em", "valor", "data_encontro", "observacao",
+    )
+    readonly_fields = fields
+
+
 @admin.register(Devolucao)
 class DevolucaoAdmin(PadraoAdmin):
 
@@ -327,6 +344,8 @@ class DevolucaoAdmin(PadraoAdmin):
         ItemDevolucaoInline,
         ImportacaoXMLInline,
         NotaXMLInline,
+        NotaBSGInline,
+        EtapaFinanceiraInline,
     ]
 
 

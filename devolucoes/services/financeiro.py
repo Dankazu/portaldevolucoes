@@ -1,0 +1,270 @@
+"""Etapa depois da conferência no CD até o financeiro.
+
+Conferência concluída:
+- devolveu a mais (sobra, peça fora do XML ou não identificada): aguarda
+  a nota complementar da loja (Importar XML → Nota complementar);
+- devolveu a menos (falta): aguarda a nota fiscal da BSG, anexada em XML
+  pelo Operador;
+- sem pendência: pronta para o financeiro.
+
+A sobra vem primeiro porque a nota complementar muda o fiscal e, com ele,
+a própria falta. O Operador (ou admin) envia ao financeiro; o contas a
+receber (administrador) marca o encontro de contas como feito e a
+devolução fica concluída.
+
+O status é recalculado sempre que algo muda depois da conferência
+(conclusão, ajuste forçado, nova carga de XML, nota BSG). Depois de
+enviada ao financeiro, não volta atrás.
+"""
+
+import logging
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.mail import send_mail
+from django.db import transaction
+from django.utils import timezone
+
+from devolucoes.models import ConferenciaFisica, Devolucao, EtapaFinanceira, NotaBSG
+
+
+logger = logging.getLogger(__name__)
+
+
+# Status que a etapa controla (os de antes ficam como estão).
+ETAPA_POS_CONFERENCIA = ("CONFERENCIA", "AG_NOTA_BSG", "AG_NOTA_COMPLEMENTAR", "PRONTA_FINANCEIRO")
+DEPOIS_DO_ENVIO = ("NO_FINANCEIRO", "CONCLUIDA")
+
+# Para o Conferente (às cegas): o status não pode contar se faltou ou sobrou.
+STATUS_SO_DO_ESCRITORIO = ETAPA_POS_CONFERENCIA[1:] + DEPOIS_DO_ENVIO
+
+
+class ErroFinanceiro(Exception):
+    """Ação recusada. A mensagem pode ser mostrada ao usuário."""
+
+
+def _conferencia_concluida(devolucao):
+    return ConferenciaFisica.objects.filter(devolucao=devolucao, status="CONCLUIDA").first()
+
+
+def pendencias(devolucao):
+    """Peças a mais e a menos na conferência concluída, ou None sem ela."""
+
+    from .conferencia import linhas_da_conferencia
+
+    conferencia = _conferencia_concluida(devolucao)
+
+    if conferencia is None:
+        return None
+
+    falta = sobra = 0
+
+    for linha in linhas_da_conferencia(conferencia):
+        if linha["resultado"] == "FALTA":
+            falta += -linha["diferenca"]
+        elif linha["resultado"] in ("SOBRA", "NAO_FATURADO", "NAO_IDENTIFICADO"):
+            sobra += linha["diferenca"]
+
+    return {
+        "falta": falta,
+        "sobra": sobra,
+        "tem_nota_bsg": NotaBSG.objects.filter(devolucao=devolucao).exists(),
+    }
+
+
+def status_esperado(devolucao):
+    """O status que a etapa daria agora (None: a etapa ainda não começou)."""
+
+    p = pendencias(devolucao)
+
+    if p is None:
+        return None
+    if p["sobra"]:
+        return "AG_NOTA_COMPLEMENTAR"
+    if p["falta"] and not p["tem_nota_bsg"]:
+        return "AG_NOTA_BSG"
+    return "PRONTA_FINANCEIRO"
+
+
+def atualizar_status(devolucao):
+    """Recalcula o status depois da conferência. Devolve o status final."""
+
+    with transaction.atomic():
+
+        devolucao = Devolucao.objects.select_for_update().get(id=devolucao.id)
+
+        if devolucao.status not in ETAPA_POS_CONFERENCIA:
+            return devolucao.status
+
+        novo = status_esperado(devolucao)
+
+        if novo and novo != devolucao.status:
+            devolucao.status = novo
+            devolucao.save(update_fields=["status"])
+
+        return devolucao.status
+
+
+def anexar_nota_bsg(devolucao, arquivo, usuario):
+    """Guarda a NF da BSG (XML válido de NF-e) e recalcula o status."""
+
+    from .importar_xml import XMLInvalido, _ler_nota
+
+    try:
+        chave, itens, conteudo = _ler_nota(arquivo)
+    except XMLInvalido as erro:
+        raise ErroFinanceiro(str(erro))
+
+    with transaction.atomic():
+
+        devolucao = Devolucao.objects.select_for_update().get(id=devolucao.id)
+
+        if devolucao.status in DEPOIS_DO_ENVIO:
+            raise ErroFinanceiro("Esta devolução já foi enviada ao financeiro.")
+
+        if _conferencia_concluida(devolucao) is None:
+            raise ErroFinanceiro("A nota da BSG entra depois da conferência no CD concluída.")
+
+        if NotaBSG.objects.filter(devolucao=devolucao, chave_nota=chave).exists():
+            raise ErroFinanceiro("Esta nota da BSG já está anexada nesta devolução.")
+
+        nota = NotaBSG.objects.create(
+            devolucao=devolucao,
+            chave_nota=chave,
+            numero_nf=itens[0]["numero_nf"],
+            arquivo=arquivo.name[:255],
+            conteudo=conteudo,
+            itens=itens,
+            pecas=sum(item["quantidade"] for item in itens),
+            anexada_por=usuario,
+        )
+
+        atualizar_status(devolucao)
+
+    return nota
+
+
+def destinatarios_do_aviso():
+    """Contas a receber e administradores (configuração), sem repetir."""
+
+    vistos, lista = set(), []
+
+    for email in getattr(settings, "FINANCEIRO_AVISO_PARA", []):
+        email = (email or "").strip()
+        if email and email.lower() not in vistos:
+            vistos.add(email.lower())
+            lista.append(email)
+
+    return lista
+
+
+def _avisar(devolucao_id, enviada_por):
+    """E-mail ao financeiro. Sem senha configurada ou com o servidor fora,
+    o envio ao financeiro continua valendo (só registra no log)."""
+
+    if not getattr(settings, "AVISOS_EMAIL_SENHA", ""):
+        logger.info("Aviso ao financeiro não enviado: EMAIL_HOST_PASSWORD não configurada.")
+        return
+
+    destinatarios = destinatarios_do_aviso()
+
+    if not destinatarios:
+        logger.info("Aviso ao financeiro não enviado: sem destinatários.")
+        return
+
+    devolucao = Devolucao.objects.select_related("loja").get(id=devolucao_id)
+    p = pendencias(devolucao) or {"falta": 0, "sobra": 0}
+    endereco = getattr(settings, "PORTAL_URL", "").rstrip("/")
+
+    linhas = [
+        f"A devolução {devolucao.codigo_processo} foi enviada ao financeiro para o encontro de contas.",
+        "",
+        f"Loja: {devolucao.loja}",
+        f"Enviada por: {enviada_por.get_full_name() or enviada_por.username}",
+        f"Peças a menos (nota BSG): {p['falta']}",
+    ]
+
+    if endereco:
+        linhas += ["", f"Fila do financeiro: {endereco}/financeiro/"]
+
+    try:
+        send_mail(
+            f"Devolução {devolucao.codigo_processo} enviada ao financeiro",
+            "\n".join(linhas),
+            settings.DEFAULT_FROM_EMAIL,
+            destinatarios,
+        )
+    except Exception:
+        logger.exception("Falha ao enviar o aviso ao financeiro da devolução %s", devolucao.codigo_processo)
+        return
+
+    EtapaFinanceira.objects.filter(devolucao_id=devolucao_id).update(
+        aviso_enviado_para=", ".join(destinatarios)
+    )
+
+
+def enviar_ao_financeiro(devolucao, usuario):
+    """Pronta para o financeiro → no financeiro, com aviso por e-mail."""
+
+    with transaction.atomic():
+
+        devolucao = Devolucao.objects.select_for_update().get(id=devolucao.id)
+
+        if devolucao.status in ETAPA_POS_CONFERENCIA:
+            atualizar_status(devolucao)
+            devolucao.refresh_from_db()
+
+        if devolucao.status != "PRONTA_FINANCEIRO":
+            raise ErroFinanceiro(
+                f"Esta devolução está em \"{devolucao.get_status_display()}\": "
+                "só vai ao financeiro quando estiver pronta."
+            )
+
+        etapa = EtapaFinanceira.objects.create(devolucao=devolucao, enviada_por=usuario)
+        devolucao.status = "NO_FINANCEIRO"
+        devolucao.save(update_fields=["status"])
+
+        transaction.on_commit(lambda: _avisar(devolucao.id, usuario))
+
+    return etapa
+
+
+def _valor(texto):
+    texto = (texto or "").strip().replace("R$", "").replace(" ", "")
+    if not texto:
+        return None
+    if "," in texto:
+        texto = texto.replace(".", "").replace(",", ".")
+    try:
+        valor = Decimal(texto)
+    except Exception:
+        raise ErroFinanceiro("Valor inválido. Use, por exemplo, 1.234,56.")
+    if not valor.is_finite() or valor < 0 or valor >= Decimal("1e10"):
+        raise ErroFinanceiro("Valor inválido. Use, por exemplo, 1.234,56.")
+    return valor.quantize(Decimal("0.01"))
+
+
+def concluir_encontro_de_contas(devolucao, usuario, valor="", data=None, observacao=""):
+    """No financeiro → concluída. Valor, data e observação são opcionais."""
+
+    valor = _valor(valor)
+
+    with transaction.atomic():
+
+        devolucao = Devolucao.objects.select_for_update().get(id=devolucao.id)
+
+        if devolucao.status != "NO_FINANCEIRO":
+            raise ErroFinanceiro("Esta devolução não está aguardando o encontro de contas.")
+
+        etapa = EtapaFinanceira.objects.select_for_update().get(devolucao=devolucao)
+        etapa.concluida_por = usuario
+        etapa.concluida_em = timezone.now()
+        etapa.valor = valor
+        etapa.data_encontro = data
+        etapa.observacao = (observacao or "").strip()[:2000]
+        etapa.save()
+
+        devolucao.status = "CONCLUIDA"
+        devolucao.save(update_fields=["status"])
+
+    return etapa

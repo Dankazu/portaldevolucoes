@@ -81,13 +81,13 @@ TODOMODA | Portal de Devoluções
             {% if pode_ver_conferencia %}</a>{% else %}</div>{% endif %}
         </li>
 
-        <li class="fluxo-etapa fluxo-em-breve">
-            <div class="fluxo-card">
+        <li class="fluxo-etapa">
+            {% if pode_ver_financeiro %}<a class="fluxo-card" href="{% url 'fila_financeiro' %}">{% else %}<div class="fluxo-card">{% endif %}
                 <span class="fluxo-numero">7</span>
-                <span class="fluxo-quem">Em breve</span>
-                <h3>Ressarcimento</h3>
-                <p>Crédito ao franqueado e encerramento da devolução.</p>
-            </div>
+                <span class="fluxo-quem">Financeiro</span>
+                <h3>Encontro de contas</h3>
+                <p>Nota da BSG ou complementar, envio ao financeiro e encontro de contas.</p>
+            {% if pode_ver_financeiro %}</a>{% else %}</div>{% endif %}
         </li>
 
     </ol>

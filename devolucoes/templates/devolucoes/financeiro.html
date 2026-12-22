@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% load portal %}
+
+{% block title %}
+Financeiro
+{% endblock %}
+
+{% block content %}
+
+<div class="page-title">
+
+    <h1>Financeiro</h1>
+
+    <p>Devoluções enviadas pelo Operador para o encontro de contas. O contas a receber marca o encontro como feito; valor, data e observação são opcionais.</p>
+
+</div>
+
+<nav class="abas-financeiro" aria-label="Situação">
+    {% for chave, rotulo, quantidade in abas %}
+    <a class="btn btn-pequeno {% if chave == aba %}{% else %}btn-secundario{% endif %}" href="?aba={{ chave }}" {% if chave == aba %}aria-current="page"{% endif %}>{{ rotulo }} ({{ quantidade }})</a>
+    {% endfor %}
+</nav>
+
+<div class="card">
+
+    {% if pagina.object_list %}
+    <div class="tabela-rolagem">
+    <table class="tabela tabela-financeiro">
+        <thead>
+            <tr>
+                <th>Devolução</th>
+                <th>Loja</th>
+                <th>Status</th>
+                {% if aba != "prontas" %}<th>Enviada</th>{% endif %}
+                {% if aba == "concluidas" %}<th>Encontro de contas</th>{% endif %}
+                {% if aba == "aguardando" and pode_fazer_encontro_de_contas %}<th>Encontro de contas</th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for devolucao in pagina %}
+            <tr>
+                <td><a href="{% url 'visualizar_devolucao' devolucao.id %}">{{ devolucao.codigo_processo }}</a></td>
+                <td>{{ devolucao.loja }}</td>
+                <td>{% selo_devolucao devolucao %}</td>
+                {% if aba != "prontas" %}
+                <td>
+                    {% if devolucao.financeiro %}
+                    {{ devolucao.financeiro.enviada_em|date:"d/m/Y H:i" }} · {{ devolucao.financeiro.enviada_por.get_full_name|default:devolucao.financeiro.enviada_por.username }}
+                    {% else %}-{% endif %}
+                </td>
+                {% endif %}
+                {% if aba == "concluidas" %}
+                <td>
+                    {% with etapa=devolucao.financeiro %}
+                    {% if etapa %}
+                    {{ etapa.concluida_em|date:"d/m/Y" }} · {{ etapa.concluida_por.get_full_name|default:etapa.concluida_por.username }}
+                    {% if etapa.valor is not None %} · R$ {{ etapa.valor }}{% endif %}
+                    {% if etapa.data_encontro %} · data {{ etapa.data_encontro|date:"d/m/Y" }}{% endif %}
+                    {% if etapa.observacao %}<div class="financeiro-obs">{{ etapa.observacao }}</div>{% endif %}
+                    {% else %}-{% endif %}
+                    {% endwith %}
+                </td>
+                {% endif %}
+                {% if aba == "aguardando" and pode_fazer_encontro_de_contas %}
+                <td>
+                    <form class="form-encontro" method="post" action="{% url 'encontro_de_contas' devolucao.id %}">
+                        {% csrf_token %}
+                        <input type="text" name="valor" inputmode="decimal" placeholder="Valor (opcional)" aria-label="Valor">
+                        <input type="date" name="data_encontro" aria-label="Data do encontro de contas">
+                        <input type="text" name="observacao" maxlength="2000" placeholder="Observação (opcional)" aria-label="Observação">
+                        <button class="btn btn-pequeno" type="submit">Encontro de contas feito</button>
+                    </form>
+                </td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+    {% if pagina.paginator.num_pages > 1 %}
+    <nav class="paginacao" aria-label="Páginas">
+        {% if pagina.has_previous %}<a class="btn btn-secundario btn-pequeno" href="?aba={{ aba }}&amp;pagina={{ pagina.previous_page_number }}">← Anterior</a>{% endif %}
+        <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}<a class="btn btn-secundario btn-pequeno" href="?aba={{ aba }}&amp;pagina={{ pagina.next_page_number }}">Próxima →</a>{% endif %}
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <p>Nenhuma devolução nesta situação.</p>
+    {% endif %}
+
+</div>
+
+{% endblock %}

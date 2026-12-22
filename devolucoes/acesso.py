@@ -83,6 +83,24 @@ def pode_ver_conferencia(user):
     )
 
 
+def pode_enviar_financeiro(user):
+    """Nota da BSG e "Enviar ao financeiro": Operador e administrador."""
+
+    return papel_do_usuario(user) in (ADMINISTRADOR, PerfilUsuario.OPERADOR)
+
+
+def pode_ver_financeiro(user):
+    """Fila do financeiro: administrador (contas a receber) e Operador."""
+
+    return papel_do_usuario(user) in (ADMINISTRADOR, PerfilUsuario.OPERADOR)
+
+
+def pode_fazer_encontro_de_contas(user):
+    """Marcar o encontro de contas como feito: administrador (contas a receber)."""
+
+    return eh_administrador(user)
+
+
 def recebimento_cego(user):
     """Conferente confere às cegas: não vê faturado, solicitado nem resultado."""
 
@@ -139,6 +157,9 @@ def contexto_acesso(request):
         "pode_conferir_fisico": pode_conferir_fisico(user),
         "pode_ajustar_conferencia": pode_ajustar_conferencia(user),
         "pode_ver_conferencia": pode_ver_conferencia(user),
+        "pode_enviar_financeiro": pode_enviar_financeiro(user),
+        "pode_ver_financeiro": pode_ver_financeiro(user),
+        "pode_fazer_encontro_de_contas": pode_fazer_encontro_de_contas(user),
         "recebimento_cego": recebimento_cego(user),
         "ve_todas_as_lojas": ve_todas_as_lojas(user),
     }

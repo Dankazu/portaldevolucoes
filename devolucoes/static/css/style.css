@@ -1926,3 +1926,43 @@ dialog.confirmar::backdrop{
 .aviso-nova-carga ul{
     margin:6px 0 10px 18px;
 }
+
+/* Financeiro */
+.abas-financeiro{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-bottom:16px;
+}
+
+.form-encontro{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    align-items:center;
+}
+
+.form-encontro input[type="text"],
+.form-encontro input[type="date"]{
+    width:auto;
+    min-width:130px;
+    padding:6px 8px;
+    font-size:13px;
+}
+
+.form-nota-bsg{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    align-items:center;
+    margin:10px 0 14px;
+}
+
+.financeiro-obs{
+    color:var(--suave);
+    font-size:12px;
+}
+
+.tabela-financeiro td:nth-child(-n+4){
+    white-space:nowrap;
+}

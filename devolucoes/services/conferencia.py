@@ -352,6 +352,7 @@ def ajustar(conferencia, volume_id, ean, quantidade, usuario, motivo=""):
             linhas = _gravar_resultados(conferencia)
             conferencia.resultado = "DIVERGENTE" if resumo(linhas)["divergente"] else "OK"
             conferencia.save(update_fields=["resultado"])
+            _atualizar_etapa(conferencia.devolucao_id)
 
     return ajuste
 
@@ -560,7 +561,18 @@ def concluir(conferencia, usuario):
         conferencia.concluida_por = usuario
         conferencia.save()
 
+        _atualizar_etapa(conferencia.devolucao_id)
+
     return conferencia
+
+
+def _atualizar_etapa(devolucao_id):
+    """Status depois da conferência: nota BSG, complementar ou financeiro."""
+
+    from devolucoes.models import Devolucao
+    from .financeiro import atualizar_status
+
+    atualizar_status(Devolucao(id=devolucao_id))
 
 
 def recalcular_apos_xml(devolucao):
@@ -580,6 +592,7 @@ def recalcular_apos_xml(devolucao):
     linhas = _gravar_resultados(conferencia)
     conferencia.resultado = "DIVERGENTE" if resumo(linhas)["divergente"] else "OK"
     conferencia.save(update_fields=["resultado"])
+    _atualizar_etapa(devolucao.id)
 
     return conferencia.resultado
 

@@ -1166,8 +1166,35 @@ def visualizar_devolucao(
                 .select_related("importado_por")
                 .prefetch_related("notas", "notas_substituidas")
             ),
+            **_contexto_financeiro(devolucao),
         }
     )
+
+
+def _contexto_financeiro(devolucao):
+    """Etapa depois da conferência: pendência, notas da BSG e financeiro."""
+
+    from .models import EtapaFinanceira
+    from .services.financeiro import DEPOIS_DO_ENVIO, ETAPA_POS_CONFERENCIA, pendencias
+
+    if devolucao.status not in ETAPA_POS_CONFERENCIA + DEPOIS_DO_ENVIO:
+        return {}
+
+    p = pendencias(devolucao)
+
+    if p is None and devolucao.status not in DEPOIS_DO_ENVIO:
+        return {}
+
+    return {
+        "etapa_financeira": True,
+        "pendencia": p,
+        "notas_bsg": devolucao.notas_bsg.select_related("anexada_por"),
+        "financeiro": (
+            EtapaFinanceira.objects
+            .select_related("enviada_por", "concluida_por")
+            .filter(devolucao=devolucao).first()
+        ),
+    }
 
 
 @somente_quem_trata_xml

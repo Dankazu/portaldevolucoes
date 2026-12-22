@@ -163,6 +163,11 @@ class Devolucao(models.Model):
         ("RECUSADA", "Recusada"),
         ("NF_EMITIDA", "NF Emitida"),
         ("CONFERENCIA", "Conferência"),
+        # Depois da conferência concluída (ver services/financeiro.py).
+        ("AG_NOTA_BSG", "Aguardando nota BSG"),
+        ("AG_NOTA_COMPLEMENTAR", "Aguardando nota complementar"),
+        ("PRONTA_FINANCEIRO", "Pronta para o financeiro"),
+        ("NO_FINANCEIRO", "No financeiro"),
         ("CONCLUIDA", "Concluída"),
     ]
 
@@ -1287,3 +1292,98 @@ class NotaXML(models.Model):
 
     def __str__(self):
         return f"NF {self.numero_nf or '?'} ({self.arquivo or self.chave_nota[:12]})"
+
+
+class NotaBSG(models.Model):
+    """Nota fiscal emitida pela BSG quando a loja devolveu a menos do que
+    faturou: guardada como chegou. Não entra no fiscal da devolução."""
+
+    devolucao = models.ForeignKey(
+        Devolucao,
+        on_delete=models.CASCADE,
+        related_name="notas_bsg",
+        verbose_name="devolução"
+    )
+
+    chave_nota = models.CharField(max_length=64, db_index=True, verbose_name="chave da nota")
+
+    numero_nf = models.CharField(max_length=50, blank=True, default="", verbose_name="número da NF")
+
+    arquivo = models.CharField(max_length=255, blank=True, default="", verbose_name="arquivo")
+
+    conteudo = models.TextField(verbose_name="conteúdo do XML")
+
+    itens = models.JSONField(default=list, verbose_name="itens lidos")
+
+    pecas = models.PositiveIntegerField(default=0, verbose_name="peças")
+
+    anexada_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="notas_bsg_anexadas",
+        verbose_name="anexada por"
+    )
+
+    anexada_em = models.DateTimeField(auto_now_add=True, verbose_name="anexada em")
+
+    class Meta:
+        verbose_name = "Nota fiscal BSG"
+        verbose_name_plural = "Notas fiscais BSG"
+        ordering = ["-anexada_em", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["devolucao", "chave_nota"],
+                name="nota_bsg_unica_na_devolucao",
+            ),
+        ]
+
+    def __str__(self):
+        return f"NF BSG {self.numero_nf or '?'} · {self.devolucao}"
+
+
+class EtapaFinanceira(models.Model):
+    """Envio ao financeiro (quem e quando) e o encontro de contas feito
+    pelo contas a receber, com valor, data e observação opcionais."""
+
+    devolucao = models.OneToOneField(
+        Devolucao,
+        on_delete=models.CASCADE,
+        related_name="financeiro",
+        verbose_name="devolução"
+    )
+
+    enviada_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="devolucoes_enviadas_ao_financeiro",
+        verbose_name="enviada por"
+    )
+
+    enviada_em = models.DateTimeField(auto_now_add=True, verbose_name="enviada em")
+
+    aviso_enviado_para = models.TextField(blank=True, default="", verbose_name="aviso enviado para")
+
+    concluida_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="encontros_de_contas",
+        verbose_name="encontro de contas feito por"
+    )
+
+    concluida_em = models.DateTimeField(null=True, blank=True, verbose_name="encontro de contas feito em")
+
+    valor = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, verbose_name="valor")
+
+    data_encontro = models.DateField(null=True, blank=True, verbose_name="data do encontro de contas")
+
+    observacao = models.TextField(blank=True, default="", verbose_name="observação")
+
+    class Meta:
+        verbose_name = "Etapa do financeiro"
+        verbose_name_plural = "Etapas do financeiro"
+        ordering = ["-enviada_em"]
+
+    def __str__(self):
+        return f"{self.devolucao} · {'concluída' if self.concluida_em else 'no financeiro'}"

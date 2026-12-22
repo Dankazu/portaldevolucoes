@@ -1980,3 +1980,222 @@ class NovaCargaDeXMLTests(ConferenciaBase):
         ConferenciaFisica.objects.filter(devolucao=self.devolucao).delete()
         self.devolucao.delete()
         self.assertFalse(NotaXML.objects.exists())
+
+
+@override_settings(STORAGES=STORAGES_TESTE, AVISOS_EMAIL_SENHA="")
+class EtapaFinanceiroTests(ConferenciaBase):
+    """Depois da conferência: a menos → nota BSG; a mais → complementar;
+    sem pendência → pronta; Operador envia ao financeiro (com aviso por
+    e-mail) e o contas a receber (admin) marca o encontro de contas."""
+
+    # Aprovada: SKU1 x2, SKU2 x2, SKU3 x3. XML: SKU1 x2, SKU2 x2.
+    EAN = {1: "7799247047281", 2: "7799247047282", 3: "7799247047283"}
+
+    def concluir_com(self, **pecas):
+        self.client.force_login(self.conferente)
+        self.iniciar()
+        for produto, vezes in pecas.items():
+            self.bipar_cd(self.EAN[int(produto[-1])], vezes)
+        self.client.post(self.url("concluir_conferencia"))
+        self.client.force_login(self.operador)
+        self.devolucao.refresh_from_db()
+        return self.devolucao.status
+
+    def tela(self, usuario=None):
+        if usuario:
+            self.client.force_login(usuario)
+        return self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
+
+    def enviar(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            resposta = self.client.post(
+                reverse("enviar_ao_financeiro", args=[self.devolucao.id]), follow=True
+            )
+        self.devolucao.refresh_from_db()
+        return resposta
+
+    def nota_bsg(self, itens=(("84263702", 1),), numero="500"):
+        return self.client.post(
+            reverse("anexar_nota_bsg", args=[self.devolucao.id]),
+            {"arquivo_xml": nota(list(itens), numero, nome=f"bsg{numero}.xml", chave=f"NFeBSG{numero}")},
+            follow=True,
+        )
+
+    def test_conferencia_exata_fica_pronta_e_conferente_nao_ve_a_etapa(self):
+        self.assertEqual(self.concluir_com(sku1=2, sku2=2), "PRONTA_FINANCEIRO")
+        self.assertContains(self.tela(), "Enviar ao financeiro")
+        tela = self.tela(self.conferente)
+        self.assertNotContains(tela, "Pronta para o financeiro")
+        self.assertNotContains(tela, "Enviar ao financeiro")
+        self.assertContains(tela, "Conferida")
+        lista = self.client.get(reverse("lista_conferencia"))
+        self.assertNotContains(lista, "Pronta para o financeiro")
+
+    def test_a_menos_aguarda_a_nota_da_bsg(self):
+        from .models import ItemXMLOrigem, NotaBSG
+        self.assertEqual(self.concluir_com(sku1=2, sku2=1), "AG_NOTA_BSG")
+        tela = self.tela()
+        self.assertContains(tela, "1 peça a menos")
+        self.assertContains(tela, "Anexar nota da BSG")
+
+        self.enviar()
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
+
+        ruim = self.client.post(
+            reverse("anexar_nota_bsg", args=[self.devolucao.id]),
+            {"arquivo_xml": SimpleUploadedFile("x.xml", b"<quebrado")}, follow=True,
+        )
+        self.assertContains(ruim, "não é um XML válido")
+
+        fiscal_antes = ItemXMLOrigem.objects.filter(devolucao=self.devolucao).count()
+        resposta = self.nota_bsg()
+        self.assertContains(resposta, "Nota da BSG 500 anexada")
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+        self.assertEqual(ItemXMLOrigem.objects.filter(devolucao=self.devolucao).count(), fiscal_antes)
+
+        self.assertContains(self.nota_bsg(), "já está anexada")
+        guardada = NotaBSG.objects.get(devolucao=self.devolucao)
+        self.assertEqual((guardada.pecas, guardada.anexada_por), (1, self.operador))
+        baixar = self.client.get(reverse("baixar_nota_bsg", args=[guardada.id]))
+        self.assertIn(b"<nNF>500</nNF>", baixar.content)
+
+    def test_a_mais_aguarda_a_complementar(self):
+        self.assertEqual(self.concluir_com(sku1=2, sku2=2, sku3=3), "AG_NOTA_COMPLEMENTAR")
+        self.assertContains(self.tela(), "3 peças a mais")
+        self.importar(
+            self.devolucao, nota([("84263703", 3)], "91"),
+            modo="COMPLEMENTAR", justificativa="Nota do SKU3",
+        )
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+
+    def test_a_mais_e_a_menos_complementar_primeiro(self):
+        self.assertEqual(self.concluir_com(sku1=1, sku2=2, sku3=3), "AG_NOTA_COMPLEMENTAR")
+        self.importar(
+            self.devolucao, nota([("84263703", 3)], "91"),
+            modo="COMPLEMENTAR", justificativa="Nota do SKU3",
+        )
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
+        self.nota_bsg((("84263701", 1),))
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+
+    def test_ajuste_forcado_recalcula_a_etapa(self):
+        from .models import ConferenciaFisica
+        self.assertEqual(self.concluir_com(sku1=2, sku2=1), "AG_NOTA_BSG")
+        caixa = ConferenciaFisica.objects.get(devolucao=self.devolucao).volumes.get()
+        self.client.post(self.url("ajustar_conferencia"), {
+            "caixa": caixa.id, "ean": self.EAN[2], "quantidade": 2, "motivo": "Recontagem",
+        })
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+
+    def test_envio_ao_financeiro_com_aviso_por_email(self):
+        from django.core import mail
+        from .models import EtapaFinanceira
+        self.concluir_com(sku1=2, sku2=2)
+        para = ["kaelle@x.com", "aline@x.com", "KAELLE@x.com", "dan@x.com"]
+        with self.settings(AVISOS_EMAIL_SENHA="senha-de-teste", FINANCEIRO_AVISO_PARA=para):
+            resposta = self.enviar()
+        self.assertContains(resposta, "enviada ao financeiro")
+        self.assertEqual(self.devolucao.status, "NO_FINANCEIRO")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["kaelle@x.com", "aline@x.com", "dan@x.com"])
+        self.assertIn(self.devolucao.codigo_processo, mail.outbox[0].subject)
+        etapa = EtapaFinanceira.objects.get(devolucao=self.devolucao)
+        self.assertEqual(etapa.enviada_por, self.operador)
+        self.assertIn("dan@x.com", etapa.aviso_enviado_para)
+        # Não envia duas vezes.
+        self.enviar()
+        self.assertEqual(EtapaFinanceira.objects.filter(devolucao=self.devolucao).count(), 1)
+
+    def test_envio_sem_senha_segue_sem_email(self):
+        from django.core import mail
+        self.concluir_com(sku1=2, sku2=2)
+        self.enviar()
+        self.assertEqual(self.devolucao.status, "NO_FINANCEIRO")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_falha_no_servidor_de_email_nao_desfaz_o_envio(self):
+        from unittest import mock
+        self.concluir_com(sku1=2, sku2=2)
+        with self.settings(AVISOS_EMAIL_SENHA="x"), \
+                mock.patch("devolucoes.services.financeiro.send_mail", side_effect=OSError("fora")):
+            self.enviar()
+        self.assertEqual(self.devolucao.status, "NO_FINANCEIRO")
+
+    def test_encontro_de_contas_so_pelo_admin(self):
+        from decimal import Decimal
+        from .models import EtapaFinanceira
+        self.concluir_com(sku1=2, sku2=2)
+        self.enviar()
+        url = reverse("encontro_de_contas", args=[self.devolucao.id])
+
+        self.client.post(url, {"valor": "10"})
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "NO_FINANCEIRO")  # Operador não marca
+
+        fila = self.client.get(reverse("fila_financeiro"))
+        self.assertContains(fila, self.devolucao.codigo_processo)
+        self.assertNotContains(fila, "Encontro de contas feito")
+
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse("fila_financeiro")), "Encontro de contas feito")
+        self.assertContains(self.client.post(url, {"valor": "abc"}, follow=True), "Valor inválido")
+        resposta = self.client.post(url, {
+            "valor": "1.234,56", "data_encontro": "2026-12-20", "observacao": "Abatido na fatura",
+        }, follow=True)
+        self.assertContains(resposta, "Devolução concluída")
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "CONCLUIDA")
+        etapa = EtapaFinanceira.objects.get(devolucao=self.devolucao)
+        self.assertEqual(
+            (etapa.valor, str(etapa.data_encontro), etapa.observacao, etapa.concluida_por),
+            (Decimal("1234.56"), "2026-12-20", "Abatido na fatura", self.admin),
+        )
+        concluidas = self.client.get(reverse("fila_financeiro"), {"aba": "concluidas"})
+        self.assertContains(concluidas, "Abatido na fatura")
+
+    def test_encontro_sem_campos_opcionais(self):
+        self.concluir_com(sku1=2, sku2=2)
+        self.enviar()
+        self.client.force_login(self.admin)
+        self.client.post(reverse("encontro_de_contas", args=[self.devolucao.id]), {})
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "CONCLUIDA")
+
+    def test_depois_do_envio_novo_xml_nao_mexe_na_etapa(self):
+        self.concluir_com(sku1=2, sku2=2)
+        self.enviar()
+        self.importar(
+            self.devolucao, nota([("84263703", 3)], "91"),
+            modo="COMPLEMENTAR", justificativa="Depois do envio",
+        )
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "NO_FINANCEIRO")
+
+    def test_quem_nao_e_do_escritorio_nao_abre(self):
+        self.concluir_com(sku1=2, sku2=2)
+        for usuario in (self.conferente, self.comum):
+            self.client.force_login(usuario)
+            with self.subTest(usuario=usuario.username):
+                self.assertEqual(self.client.get(reverse("fila_financeiro")).status_code, 302)
+                self.client.post(reverse("enviar_ao_financeiro", args=[self.devolucao.id]))
+                self.devolucao.refresh_from_db()
+                self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+
+    def test_comando_acerta_as_conferencias_ja_concluidas(self):
+        from io import StringIO
+        from django.core.management import call_command
+        self.concluir_com(sku1=2, sku2=1)
+        Devolucao.objects.filter(id=self.devolucao.id).update(status="CONFERENCIA")
+        saida = StringIO()
+        call_command("atualizar_etapa_financeiro", "--simular", stdout=saida)
+        self.assertIn("CONFERENCIA -> AG_NOTA_BSG", saida.getvalue())
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "CONFERENCIA")
+        call_command("atualizar_etapa_financeiro", stdout=StringIO())
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
