@@ -968,6 +968,87 @@ class ConferenciaFisica(models.Model):
         return f"Conferência {self.devolucao}"
 
 
+class VolumeConferencia(models.Model):
+    """Caixa (volume/BIN) da conferência: o Conferente bipa a etiqueta
+    (ex.: CCG00001), bipa as peças até lotar e encerra antes de abrir a
+    próxima. Serve para achar em que caixa está uma divergência."""
+
+    ABERTA = "ABERTA"
+    ENCERRADA = "ENCERRADA"
+
+    STATUS_CHOICES = [
+        (ABERTA, "Aberta"),
+        (ENCERRADA, "Encerrada"),
+    ]
+
+    conferencia = models.ForeignKey(
+        ConferenciaFisica,
+        on_delete=models.CASCADE,
+        related_name="volumes",
+        verbose_name="conferência"
+    )
+
+    etiqueta = models.CharField(
+        max_length=30,
+        verbose_name="etiqueta"
+    )
+
+    status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default=ABERTA,
+        db_default=ABERTA,
+        verbose_name="status"
+    )
+
+    aberta_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="volumes_abertos",
+        verbose_name="aberta por"
+    )
+
+    aberta_em = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="aberta em"
+    )
+
+    encerrada_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="volumes_encerrados",
+        verbose_name="encerrada por"
+    )
+
+    encerrada_em = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="encerrada em"
+    )
+
+    class Meta:
+        verbose_name = "Caixa da conferência"
+        verbose_name_plural = "Caixas da conferência"
+        ordering = ["aberta_em", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["conferencia", "etiqueta"],
+                name="etiqueta_unica_na_conferencia",
+            ),
+            # No máximo uma caixa aberta por vez em cada conferência.
+            models.UniqueConstraint(
+                fields=["conferencia"],
+                condition=models.Q(status="ABERTA"),
+                name="uma_caixa_aberta_por_conferencia",
+            ),
+        ]
+
+    def __str__(self):
+        return self.etiqueta
+
+
 class ItemConferencia(models.Model):
     """Uma linha da conferência: peças recebidas de um SKU (ou de um EAN
     não cadastrado). Ao concluir, grava também o faturado e o resultado."""
@@ -985,6 +1066,16 @@ class ItemConferencia(models.Model):
         on_delete=models.CASCADE,
         related_name="itens",
         verbose_name="conferência"
+    )
+
+    # Vazio só nas faltas gravadas ao concluir (SKU do XML que não chegou).
+    volume = models.ForeignKey(
+        VolumeConferencia,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="itens",
+        verbose_name="caixa"
     )
 
     sku = models.CharField(
@@ -1026,8 +1117,14 @@ class ItemConferencia(models.Model):
         ordering = ["sku", "ean"]
         constraints = [
             models.UniqueConstraint(
+                fields=["conferencia", "volume", "sku", "ean"],
+                condition=models.Q(volume__isnull=False),
+                name="item_conferencia_unico_na_caixa",
+            ),
+            models.UniqueConstraint(
                 fields=["conferencia", "sku", "ean"],
-                name="item_conferencia_unico",
+                condition=models.Q(volume__isnull=True),
+                name="item_conferencia_unico_sem_caixa",
             ),
         ]
 
@@ -1039,3 +1136,49 @@ class ItemConferencia(models.Model):
 
     def __str__(self):
         return f"{self.sku or self.ean}: {self.quantidade_recebida}"
+
+
+class AjusteConferencia(models.Model):
+    """Ajuste forçado de quantidade feito pelo Operador (quem, quando, de
+    quanto para quanto). A bipagem soma sempre uma peça por leitura."""
+
+    conferencia = models.ForeignKey(
+        ConferenciaFisica,
+        on_delete=models.CASCADE,
+        related_name="ajustes",
+        verbose_name="conferência"
+    )
+
+    volume = models.ForeignKey(
+        VolumeConferencia,
+        on_delete=models.PROTECT,
+        related_name="ajustes",
+        verbose_name="caixa"
+    )
+
+    sku = models.CharField(max_length=50, blank=True, default="", verbose_name="SKU")
+
+    ean = models.CharField(max_length=20, verbose_name="EAN")
+
+    quantidade_anterior = models.PositiveIntegerField(verbose_name="quantidade anterior")
+
+    quantidade_nova = models.PositiveIntegerField(verbose_name="quantidade nova")
+
+    motivo = models.CharField(max_length=200, blank=True, default="", verbose_name="motivo")
+
+    ajustado_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="ajustes_conferencia",
+        verbose_name="ajustado por"
+    )
+
+    ajustado_em = models.DateTimeField(auto_now_add=True, verbose_name="ajustado em")
+
+    class Meta:
+        verbose_name = "Ajuste forçado da conferência"
+        verbose_name_plural = "Ajustes forçados da conferência"
+        ordering = ["-ajustado_em", "-id"]
+
+    def __str__(self):
+        return f"{self.volume} {self.sku or self.ean}: {self.quantidade_anterior} → {self.quantidade_nova}"

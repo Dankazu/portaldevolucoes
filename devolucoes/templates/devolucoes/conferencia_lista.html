@@ -11,7 +11,7 @@ Conferência física
 
     <h1>Conferência física</h1>
 
-    <p>Devoluções com XML importado. Abra uma para bipar as peças recebidas no CD.</p>
+    <p>Devoluções com XML importado. Abra uma para bipar as peças recebidas no CD, caixa por caixa.</p>
 
 </div>
 
@@ -37,7 +37,11 @@ Conferência física
                 <td>
                     {% if devolucao.conferencia %}
                         {% if devolucao.conferencia.status == "CONCLUIDA" %}
+                            {% if recebimento_cego %}
+                            {% selo_status "CONCLUIDA" "Concluída" %}
+                            {% else %}
                             {% selo_status devolucao.conferencia.resultado devolucao.conferencia.get_resultado_display %}
+                            {% endif %}
                         {% else %}
                             {% selo_status devolucao.conferencia.status devolucao.conferencia.get_status_display %}
                         {% endif %}

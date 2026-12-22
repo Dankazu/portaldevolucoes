@@ -152,6 +152,18 @@ urlpatterns = [
     ),
 
     path(
+        "conferencia/<int:devolucao_id>/caixa/<int:volume_id>/reabrir/",
+        views_conferencia.reabrir_caixa,
+        name="reabrir_caixa"
+    ),
+
+    path(
+        "conferencia/<int:devolucao_id>/ajustar/",
+        views_conferencia.ajustar_conferencia,
+        name="ajustar_conferencia"
+    ),
+
+    path(
         "regras/",
         views_regras.regras,
         name="regras"

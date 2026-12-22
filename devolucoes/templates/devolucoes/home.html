@@ -73,12 +73,12 @@ TODOMODA | Portal de Devoluções
         </li>
 
         <li class="fluxo-etapa">
-            {% if pode_conferir_fisico %}<a class="fluxo-card" href="{% url 'lista_conferencia' %}">{% else %}<div class="fluxo-card">{% endif %}
+            {% if pode_ver_conferencia %}<a class="fluxo-card" href="{% url 'lista_conferencia' %}">{% else %}<div class="fluxo-card">{% endif %}
                 <span class="fluxo-numero">6</span>
                 <span class="fluxo-quem">Conferente</span>
                 <h3>Conferência no CD</h3>
-                <p>Bipagem das peças recebidas e comparação com o XML.</p>
-            {% if pode_conferir_fisico %}</a>{% else %}</div>{% endif %}
+                <p>Bipagem das peças por caixa, às cegas, e comparação com o XML.</p>
+            {% if pode_ver_conferencia %}</a>{% else %}</div>{% endif %}
         </li>
 
         <li class="fluxo-etapa fluxo-em-breve">

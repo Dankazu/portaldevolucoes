@@ -1089,9 +1089,9 @@ class PerfisTests(FluxoBase):
 
 
 @override_settings(STORAGES=STORAGES_TESTE)
-class ConferenciaFisicaTests(FluxoBase):
-    """Bipagem do Conferente: físico × XML, com faltas, sobras e
-    produtos fora do XML ou fora do cadastro."""
+class ConferenciaBase(FluxoBase):
+    """Bipagem do Conferente por caixa, uma peça por leitura, às cegas:
+    físico × XML com faltas, sobras e produtos fora do XML ou do cadastro."""
 
     def setUp(self):
         super().setUp()
@@ -1107,21 +1107,36 @@ class ConferenciaFisicaTests(FluxoBase):
     def url(self, nome, *args):
         return reverse(nome, args=[self.devolucao.id, *args])
 
-    def bipar_cd(self, ean, quantidade=1):
-        return self.client.post(
-            self.url("bipar_peca"), {"ean": ean, "quantidade": quantidade}, follow=True
-        )
+    def bipar_cd(self, codigo, vezes=1, **extra):
+        for _ in range(vezes):
+            resposta = self.client.post(
+                self.url("bipar_peca"), {"codigo": codigo, **extra}, follow=True
+            )
+        return resposta
 
-    def iniciar(self):
+    def encerrar(self):
+        return self.client.post(self.url("bipar_peca"), {"acao": "encerrar"}, follow=True)
+
+    def iniciar(self, caixa="CCG00001"):
         self.client.post(self.url("iniciar_conferencia"))
+        if caixa:
+            self.bipar_cd(caixa)
         from .models import ConferenciaFisica
         return ConferenciaFisica.objects.get(devolucao=self.devolucao)
 
     def linhas(self):
+        """O Operador vê o físico × XML (o Conferente confere às cegas)."""
+        self.client.force_login(self.operador)
         tela = self.client.get(self.url("conferencia"))
+        self.client.force_login(self.conferente)
         return {
             (linha["sku"] or linha["ean"]): linha for linha in tela.context["linhas"]
         }
+
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class ConferenciaFisicaTests(ConferenciaBase):
 
     def test_lista_mostra_devolucoes_com_xml(self):
         tela = self.client.get(reverse("lista_conferencia"))
@@ -1153,6 +1168,13 @@ class ConferenciaFisicaTests(FluxoBase):
         self.bipar_cd("7799247047281")
         self.assertEqual(self.linhas()["84263701"]["resultado"], "OK")
 
+    def test_cada_bipada_e_uma_peca_mesmo_com_quantidade_digitada(self):
+        conferencia = self.iniciar()
+        self.bipar_cd("7799247047281", quantidade=5)
+        self.assertEqual(conferencia.itens.get().quantidade_recebida, 1)
+        tela = self.client.get(self.url("conferencia"))
+        self.assertNotContains(tela, 'name="quantidade"')
+
     def test_tirar_uma_peca(self):
         conferencia = self.iniciar()
         self.bipar_cd("7799247047281", 2)
@@ -1167,7 +1189,9 @@ class ConferenciaFisicaTests(FluxoBase):
         conferencia = self.iniciar()
         self.bipar_cd("7799247047281", 2)       # SKU1 ok; SKU2 não chegou
         resposta = self.client.post(self.url("concluir_conferencia"), follow=True)
-        self.assertContains(resposta, "com divergências")
+        # Às cegas também no fim: o Conferente não vê se houve divergência.
+        self.assertContains(resposta, "O Operador analisa o resultado")
+        self.assertNotContains(resposta, "divergência")
         conferencia.refresh_from_db()
         self.assertEqual(
             (conferencia.status, conferencia.resultado, conferencia.concluida_por),
@@ -1189,7 +1213,8 @@ class ConferenciaFisicaTests(FluxoBase):
         self.client.force_login(self.conferente)
         self.assertEqual(self.linhas()["84263701"]["faturada"], 2)
 
-    def test_concluir_sem_divergencia(self):
+    def test_concluir_sem_divergencia_pelo_administrador(self):
+        self.client.force_login(self.admin)
         conferencia = self.iniciar()
         self.bipar_cd("7799247047281", 2)
         self.bipar_cd("7799247047282", 2)
@@ -1218,23 +1243,31 @@ class ConferenciaFisicaTests(FluxoBase):
 
     def test_leituras_invalidas(self):
         conferencia = self.iniciar()
-        self.assertContains(self.bipar_cd(""), "Leia ou digite o EAN")
-        self.assertContains(self.bipar_cd("7799247047281", 0), "Quantidade deve ser")
-        self.assertContains(self.bipar_cd("7799247047281", 5000), "Quantidade deve ser")
+        self.assertContains(self.bipar_cd(""), "Leia ou digite o código")
+        self.assertContains(self.bipar_cd("7" * 21), "grande demais")
         Produto.objects.create(sku="99", ean="7799247047281", familia="X")
         self.assertContains(self.bipar_cd("7799247047281"), "mais de um SKU")
         self.assertFalse(conferencia.itens.exists())
 
-    def test_so_conferente_e_admin_conferem(self):
+    def test_quem_confere_quem_ve_e_quem_nao_entra(self):
         conferencia = self.iniciar()
         loja = User.objects.create_user("lojista", password="x")
         PerfilUsuario.objects.create(usuario=loja, loja=self.loja)
+
+        # Loja não entra.
+        self.client.force_login(loja)
+        for url in (reverse("lista_conferencia"), self.url("conferencia")):
+            self.assertRedirects(self.client.get(url), reverse("home"))
+        self.assertNotContains(self.client.get(reverse("home")), 'href="/conferencia/"')
+
+        # Operador vê (para analisar e ajustar), mas não bipa.
+        self.client.force_login(self.operador)
+        self.assertEqual(self.client.get(self.url("conferencia")).status_code, 200)
+        self.assertContains(self.client.get(reverse("home")), 'href="/conferencia/"')
+
         for usuario in (self.operador, loja):
             self.client.force_login(usuario)
-            for url in (reverse("lista_conferencia"), self.url("conferencia")):
-                self.assertRedirects(self.client.get(url), reverse("home"))
-            self.client.post(self.url("bipar_peca"), {"ean": "7799247047281"})
-            self.assertNotContains(self.client.get(reverse("home")), 'href="/conferencia/"')
+            self.client.post(self.url("bipar_peca"), {"codigo": "7799247047281"})
         self.assertFalse(conferencia.itens.exists())
 
         self.client.force_login(self.admin)
@@ -1245,6 +1278,209 @@ class ConferenciaFisicaTests(FluxoBase):
         self.assertContains(self.client.get(reverse("home")), 'href="/conferencia/"')
         tela = self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
         self.assertContains(tela, "Conferir no CD")
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class CaixasAjusteECegoTests(ConferenciaBase):
+    """Etiqueta de caixa (volume/BIN), ajuste forçado do Operador e
+    recebimento às cegas."""
+
+    def caixas(self, conferencia):
+        return {c.etiqueta: c for c in conferencia.volumes.all()}
+
+    def test_sem_caixa_aberta_nao_bipa_peca(self):
+        conferencia = self.iniciar(caixa=None)
+        resposta = self.bipar_cd("7799247047281")
+        self.assertContains(resposta, "Nenhuma caixa aberta")
+        self.assertFalse(conferencia.itens.exists())
+
+    def test_caixa_por_caixa(self):
+        conferencia = self.iniciar("ccg00001")   # minúscula vira maiúscula
+        self.bipar_cd("7799247047281", 2)
+
+        resposta = self.bipar_cd("CCG00002")
+        self.assertContains(resposta, "A caixa CCG00001 ainda está aberta")
+
+        self.assertContains(self.encerrar(), "Caixa CCG00001 encerrada")
+        self.bipar_cd("CCG00002")
+        self.bipar_cd("7799247047281")
+        self.bipar_cd("7799247047282", 2)
+
+        caixas = self.caixas(conferencia)
+        self.assertEqual(caixas["CCG00001"].status, "ENCERRADA")
+        self.assertEqual(caixas["CCG00001"].encerrada_por, self.conferente)
+        self.assertEqual(caixas["CCG00002"].status, "ABERTA")
+        self.assertEqual(
+            sorted((i.volume.etiqueta, i.sku, i.quantidade_recebida)
+                   for i in conferencia.itens.select_related("volume")),
+            [("CCG00001", "84263701", 2), ("CCG00002", "84263701", 1),
+             ("CCG00002", "84263702", 2)],
+        )
+
+        # O Operador vê o total por SKU e em que caixas ele está.
+        linhas = self.linhas()
+        self.assertEqual(linhas["84263701"]["recebida"], 3)
+        self.assertEqual(linhas["84263701"]["caixas"], ["CCG00001", "CCG00002"])
+        self.assertEqual(linhas["84263702"]["caixas"], ["CCG00002"])
+
+        # Etiqueta já usada não abre de novo; Reabrir continua nela.
+        self.encerrar()
+        self.assertContains(self.bipar_cd("CCG00001"), "já foi bipada nesta conferência")
+        self.client.post(self.url("reabrir_caixa", caixas["CCG00001"].id))
+        self.bipar_cd("7799247047281")
+        self.assertEqual(
+            conferencia.itens.get(volume=caixas["CCG00001"]).quantidade_recebida, 3
+        )
+
+    def test_caixa_vazia_e_descartada_ao_encerrar(self):
+        conferencia = self.iniciar("CCG00009")
+        self.assertContains(self.encerrar(), "estava vazia e foi descartada")
+        self.assertFalse(conferencia.volumes.exists())
+        self.bipar_cd("CCG00009")
+        self.assertTrue(conferencia.volumes.filter(etiqueta="CCG00009").exists())
+
+    def test_concluir_encerra_a_caixa_aberta(self):
+        conferencia = self.iniciar()
+        self.bipar_cd("7799247047281", 2)
+        self.client.post(self.url("concluir_conferencia"))
+        self.assertEqual(conferencia.volumes.get().status, "ENCERRADA")
+
+    def test_recebimento_as_cegas(self):
+        conferencia = self.iniciar()
+        self.bipar_cd("7799247047281")
+
+        tela = self.client.get(self.url("conferencia"))
+        self.assertNotIn("linhas", tela.context)
+        for texto in ("Físico × XML", "Faturada", "faturada", "Falta", "Ajuste forçado"):
+            self.assertNotContains(tela, texto)
+        self.assertContains(tela, "CCG00001")
+
+        por_tras = self.client.post(
+            self.url("bipar_peca"), {"codigo": "7799247047281"}, HTTP_X_BIPAGEM="1"
+        )
+        self.assertNotContains(por_tras, "Faturada")
+
+        quantidade = '<th class="centro">Quantidade</th>'
+        devolucao = self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
+        solicitacao = self.client.get(reverse(
+            "visualizar_solicitacao", args=[self.devolucao.solicitacao_origem_id]
+        ))
+        for pagina in (devolucao, solicitacao):
+            self.assertNotContains(pagina, quantidade)
+        self.assertNotContains(devolucao, "Qtd. XML")
+
+        # O Operador vê tudo.
+        self.client.force_login(self.operador)
+        tela = self.client.get(self.url("conferencia"))
+        self.assertContains(tela, "Físico × XML")
+        self.assertContains(tela, "Ajuste forçado")
+        devolucao = self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
+        self.assertContains(devolucao, quantidade)
+
+        # Concluída: o Conferente não vê o resultado (com/sem divergência).
+        self.client.force_login(self.conferente)
+        self.client.post(self.url("concluir_conferencia"))
+        conferencia.refresh_from_db()
+        self.assertEqual(conferencia.resultado, "DIVERGENTE")
+        for pagina in (
+            self.client.get(self.url("conferencia")),
+            self.client.get(reverse("lista_conferencia")),
+            self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id])),
+        ):
+            self.assertNotContains(pagina, "Com divergência")
+
+    def ajustar(self, caixa, ean, quantidade, motivo=""):
+        return self.client.post(self.url("ajustar_conferencia"), {
+            "caixa": caixa.id, "ean": ean, "quantidade": quantidade, "motivo": motivo,
+        }, follow=True)
+
+    def test_ajuste_forcado_so_pelo_operador_e_registrado(self):
+        from .models import AjusteConferencia
+
+        conferencia = self.iniciar()
+        self.bipar_cd("7799247047281")
+        caixa = conferencia.volumes.get()
+
+        # Conferente não ajusta.
+        self.ajustar(caixa, "7799247047281", 50)
+        self.assertEqual(conferencia.itens.get().quantidade_recebida, 1)
+        self.assertFalse(AjusteConferencia.objects.exists())
+
+        self.client.force_login(self.operador)
+        resposta = self.ajustar(caixa, "7799247047281", 2, "Caixa recontada")
+        self.assertContains(resposta, "1 → 2")
+        self.assertEqual(conferencia.itens.get().quantidade_recebida, 2)
+        ajuste = AjusteConferencia.objects.get()
+        self.assertEqual(
+            (ajuste.volume, ajuste.sku, ajuste.quantidade_anterior, ajuste.quantidade_nova,
+             ajuste.ajustado_por, ajuste.motivo),
+            (caixa, "84263701", 1, 2, self.operador, "Caixa recontada"),
+        )
+        self.assertIsNotNone(ajuste.ajustado_em)
+        self.assertContains(self.client.get(self.url("conferencia")), "Caixa recontada")
+
+        # Peça que não foi bipada entra pelo ajuste; zero tira a linha.
+        self.ajustar(caixa, "7799247047282", 2)
+        self.ajustar(caixa, "7799247047281", 0)
+        self.assertEqual(
+            list(conferencia.itens.values_list("sku", "quantidade_recebida")),
+            [("84263702", 2)],
+        )
+        self.assertContains(self.ajustar(caixa, "7799247047282", 2), "já está com 2")
+        self.assertContains(self.ajustar(caixa, "7799247047282", 10000), "Quantidade deve ser")
+        self.assertEqual(AjusteConferencia.objects.count(), 3)
+
+    def test_ajuste_depois_de_concluida_recalcula_o_resultado(self):
+        conferencia = self.iniciar()
+        self.bipar_cd("7799247047281", 2)
+        self.bipar_cd("7799247047282")          # SKU2: 1 de 2 -> falta
+        self.client.post(self.url("concluir_conferencia"))
+        conferencia.refresh_from_db()
+        self.assertEqual(conferencia.resultado, "DIVERGENTE")
+
+        self.client.force_login(self.operador)
+        self.ajustar(conferencia.volumes.get(), "7799247047282", 2, "Achada no fundo")
+        conferencia.refresh_from_db()
+        self.assertEqual((conferencia.status, conferencia.resultado), ("CONCLUIDA", "OK"))
+        linhas = self.linhas()
+        self.assertEqual((linhas["84263702"]["recebida"], linhas["84263702"]["resultado"]),
+                         (2, "OK"))
+
+    def test_bipada_rapida_com_muitas_caixas_e_pecas(self):
+        """Consultas fixas por bipada: com 120 caixas e milhares de peças
+        é o mesmo número que com uma caixa."""
+        from .models import ItemConferencia, VolumeConferencia
+
+        conferencia = self.iniciar(caixa=None)
+
+        def bipada():
+            with CaptureQueriesContext(connection) as consultas:
+                resposta = self.client.post(
+                    self.url("bipar_peca"), {"codigo": "7799247047281"}, HTTP_X_BIPAGEM="1"
+                )
+            self.assertEqual(resposta.status_code, 200)
+            return len(consultas)
+
+        self.bipar_cd("CCG00000")
+        bipada()
+        poucas = bipada()
+
+        self.encerrar()
+        for n in range(1, 121):
+            caixa = VolumeConferencia.objects.create(
+                conferencia=conferencia, etiqueta=f"CCG{n:05d}", aberta_por=self.conferente,
+                status="ENCERRADA",
+            )
+            ItemConferencia.objects.create(
+                conferencia=conferencia, volume=caixa, sku="84263701",
+                ean="7799247047281", quantidade_recebida=40,
+            )
+        self.bipar_cd("CCG99999")
+        bipada()
+        muitas = bipada()
+
+        self.assertEqual(muitas, poucas)
+        self.assertLessEqual(muitas, 12)
 
 
 @override_settings(STORAGES=STORAGES_TESTE)
@@ -1402,32 +1638,36 @@ class BipagemRapidaTests(FluxoBase):
         self.assertLessEqual(len(muitos), 10)
         self.assertContains(resposta, "1\n                            foto(s)")
 
-    def test_conferencia_por_tras_responde_a_tela_atualizada(self):
+    def iniciar_com_caixa(self, numero):
         devolucao = self.aprovada()
-        self.importar(devolucao, nota([("84263701", 2)], "91"))
+        self.importar(devolucao, nota([("84263701", 2)], numero))
         self.client.post(reverse("iniciar_conferencia", args=[devolucao.id]))
         url = reverse("bipar_peca", args=[devolucao.id])
-        self.client.post(url, {"ean": "7799247047281"}, **self.POR_TRAS)
+        self.client.post(url, {"codigo": "CCG00001"})
+        return devolucao, url
+
+    def test_conferencia_por_tras_responde_so_a_caixa_atualizada(self):
+        devolucao, url = self.iniciar_com_caixa("91")
+        self.client.post(url, {"codigo": "7799247047281"}, **self.POR_TRAS)
 
         with CaptureQueriesContext(connection) as consultas:
-            resposta = self.client.post(url, {"ean": "7799247047281"}, **self.POR_TRAS)
+            resposta = self.client.post(url, {"codigo": "7799247047281"}, **self.POR_TRAS)
 
         self.assertEqual(resposta.status_code, 200)
-        self.assertContains(resposta, "SKU 84263701: 2 peça(s) lida(s).")
-        self.assertContains(resposta, 'data-bipagem-area="conferencia"')
-        linha = {l["sku"]: l for l in resposta.context["linhas"]}["84263701"]
-        self.assertEqual((linha["recebida"], linha["resultado"]), (2, "OK"))
-        self.assertLessEqual(len(consultas), 16)
+        self.assertContains(resposta, "SKU 84263701: +1 peça.")
+        self.assertContains(resposta, 'data-bipagem-area="caixa"')
+        self.assertContains(resposta, "2 peças nesta caixa")
+        # A bipada não recalcula o resto da tela (caixas, físico × XML).
+        self.assertNotContains(resposta, 'data-bipagem-area="caixas"')
+        self.assertNotIn("linhas", resposta.context)
+        self.assertLessEqual(len(consultas), 12)
 
     def test_conferencia_concluida_por_tras_volta_sem_o_formulario(self):
-        devolucao = self.aprovada()
-        self.importar(devolucao, nota([("84263701", 1)], "92"))
-        self.client.post(reverse("iniciar_conferencia", args=[devolucao.id]))
-        url = reverse("bipar_peca", args=[devolucao.id])
-        self.client.post(url, {"ean": "7799247047281"})
+        devolucao, url = self.iniciar_com_caixa("92")
+        self.client.post(url, {"codigo": "7799247047281"})
         self.client.post(reverse("concluir_conferencia", args=[devolucao.id]))
 
-        resposta = self.client.post(url, {"ean": "7799247047281"}, **self.POR_TRAS)
+        resposta = self.client.post(url, {"codigo": "7799247047281"}, **self.POR_TRAS)
         self.assertContains(resposta, "Esta conferência já foi concluída.")
         # Sem o formulário de bipagem, o portal.js recarrega a página.
         self.assertNotContains(resposta, "data-bipagem>")

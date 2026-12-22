@@ -45,12 +45,12 @@
         <p>
             <strong>Conferência física:</strong>
             {% if devolucao.conferencia.status == "CONCLUIDA" %}
-            {% selo_status devolucao.conferencia.resultado devolucao.conferencia.get_resultado_display %}
+            {% if recebimento_cego %}{% selo_status "CONCLUIDA" "Concluída" %}{% else %}{% selo_status devolucao.conferencia.resultado devolucao.conferencia.get_resultado_display %}{% endif %}
             em {{ devolucao.conferencia.concluida_em|date:"d/m/Y" }}
             {% else %}
             {% selo_status devolucao.conferencia.status devolucao.conferencia.get_status_display %}
             {% endif %}
-            {% if pode_conferir_fisico %}<a href="{% url 'conferencia' devolucao.id %}">Abrir</a>{% endif %}
+            {% if pode_ver_conferencia %}<a href="{% url 'conferencia' devolucao.id %}">Abrir</a>{% endif %}
         </p>
         {% elif pode_conferir_fisico and xmls %}
         <p><a class="btn" href="{% url 'conferencia' devolucao.id %}">Conferir no CD</a></p>
@@ -73,7 +73,7 @@
                         <th>SKU</th>
                         <th>EAN</th>
                         <th>Família</th>
-                        <th class="centro">Quantidade</th>
+                        {% if not recebimento_cego %}<th class="centro">Quantidade</th>{% endif %}
                         <th class="centro">Status</th>
                     </tr>
                 </thead>
@@ -91,9 +91,11 @@
                             {{ item.produto.familia|default:"-" }}
                         </td>
 
+                        {% if not recebimento_cego %}
                         <td class="centro">
                             {{ item.quantidade_solicitada }}
                         </td>
+                        {% endif %}
 
                         <td class="centro">
                             {% selo_status item.status_validacao item.get_status_validacao_display %}
@@ -174,7 +176,7 @@
                     <tr>
                         <th>NF</th>
                         <th>SKU</th>
-                        <th class="centro">Quantidade</th>
+                        {% if not recebimento_cego %}<th class="centro">Quantidade</th>{% endif %}
                         <th>Arquivo</th>
                     </tr>
                 </thead>
@@ -187,9 +189,11 @@
                         <td>{{ xml.numero_nf|default:"-" }}</td>
                         <td>{{ xml.sku }}</td>
 
+                        {% if not recebimento_cego %}
                         <td class="centro">
                             {{ xml.quantidade }}
                         </td>
+                        {% endif %}
 
                         <td>
                             {{ xml.arquivo_xml }}
@@ -212,7 +216,8 @@
 
     </div>
 
-    <!-- RESULTADO DA VALIDAÇÃO -->
+    <!-- RESULTADO DA VALIDAÇÃO (fora do recebimento às cegas) -->
+    {% if not recebimento_cego %}
 
     <div class="card">
 
@@ -315,6 +320,7 @@
         {% endwith %}
 
     </div>
+    {% endif %}
 
 </div>
 

@@ -19,7 +19,11 @@ Conferência {{ devolucao.codigo_processo }}
                 {% if conferencia.status == "CONCLUIDA" %}
                     Concluída por {{ conferencia.concluida_por.get_full_name|default:conferencia.concluida_por.username }}
                     em {{ conferencia.concluida_em|date:"d/m/Y H:i" }}
-                    {% selo_status conferencia.resultado conferencia.get_resultado_display %}
+                    {% if cego %}
+                        {% selo_status "CONCLUIDA" "Concluída" %}
+                    {% else %}
+                        {% selo_status conferencia.resultado conferencia.get_resultado_display %}
+                    {% endif %}
                 {% else %}
                     Iniciada por {{ conferencia.conferente.get_full_name|default:conferencia.conferente.username }}
                     em {{ conferencia.iniciada_em|date:"d/m/Y H:i" }}
@@ -33,38 +37,172 @@ Conferência {{ devolucao.codigo_processo }}
 
     {% if not conferencia %}
 
-        {% if possui_xml %}
+        {% if possui_xml and pode_conferir_fisico %}
         <form method="post" action="{% url 'iniciar_conferencia' devolucao.id %}">
             {% csrf_token %}
             <button class="btn" type="submit">Iniciar conferência</button>
         </form>
-        {% else %}
+        {% elif not possui_xml %}
         <p>Esta devolução ainda não tem XML. O Operador precisa importar a nota antes da conferência.</p>
         {% endif %}
 
-    {% elif conferencia.status == "EM_ANDAMENTO" %}
+    {% else %}
 
-        {# O leitor de código de barras digita o EAN e aperta Enter. #}
-        <form method="post" action="{% url 'bipar_peca' devolucao.id %}" class="form-bipagem" data-bipagem>
+        {% if pode_bipar %}
+        {# Um campo para tudo: o leitor digita o código e aperta Enter. #}
+        <form method="post" action="{% url 'bipar_peca' devolucao.id %}" class="form-bipagem" id="form-bipagem" data-bipagem>
             {% csrf_token %}
             <div class="campo-curto">
-                <label for="ean">EAN</label>
-                <input type="text" name="ean" id="ean" autocomplete="off" inputmode="numeric" autofocus required>
-            </div>
-            <div class="campo-quantidade">
-                <label for="quantidade">Qtd</label>
-                <input type="number" name="quantidade" id="quantidade" value="1" min="1" max="{{ quantidade_maxima }}">
+                <label for="codigo">Etiqueta da caixa ou EAN da peça</label>
+                <input type="text" name="codigo" id="codigo" autocomplete="off" autofocus data-bipagem-campo>
             </div>
             <button class="btn" type="submit">Bipar</button>
         </form>
+        {% endif %}
+
+        <div data-bipagem-area="caixa">
+
+            {% if caixa_aberta %}
+
+            <div class="caixa-aberta">
+                <p class="caixa-aberta-titulo">
+                    Caixa aberta: <strong>{{ caixa_aberta.etiqueta }}</strong> ·
+                    {{ pecas_caixa }} peça{{ pecas_caixa|pluralize }} nesta caixa
+                </p>
+                {% if pode_bipar %}
+                <button class="btn btn-secundario" type="submit" form="form-bipagem" name="acao" value="encerrar">
+                    Encerrar caixa {{ caixa_aberta.etiqueta }}
+                </button>
+                {% endif %}
+            </div>
+
+            {% if itens_caixa %}
+            <div class="tabela-rolagem">
+            <table class="tabela">
+                <thead>
+                    <tr>
+                        <th>SKU</th>
+                        <th>EAN</th>
+                        <th class="centro">Peças</th>
+                        {% if pode_bipar %}<th class="centro">Ações</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in itens_caixa %}
+                    <tr>
+                        <td>{{ item.sku|default:"EAN não cadastrado" }}</td>
+                        <td>{{ item.ean }}</td>
+                        <td class="centro">{{ item.quantidade_recebida }}</td>
+                        {% if pode_bipar %}
+                        <td class="centro">
+                            <form method="post" action="{% url 'remover_peca_conferencia' devolucao.id item.id %}">
+                                {% csrf_token %}
+                                <button class="btn btn-perigo btn-pequeno" type="submit">Tirar 1</button>
+                            </form>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% endif %}
+
+            {% elif pode_bipar %}
+            <p class="caixa-aberta-titulo">Nenhuma caixa aberta. Bipe a etiqueta da caixa (ex.: CCG00001).</p>
+            {% endif %}
+
+            <p class="conferencia-resumo">
+                Lido até agora: {{ totais.pecas }} peça{{ totais.pecas|pluralize }}
+                em {{ totais.caixas }} caixa{{ totais.caixas|pluralize }}.
+            </p>
+
+        </div>
+
+        {% if pode_bipar %}
+        <form method="post" action="{% url 'concluir_conferencia' devolucao.id %}"
+              data-confirmar="Concluir a conferência de {{ devolucao.codigo_processo }}? A caixa aberta será encerrada e depois não dá para bipar mais." data-confirmar-botao="Concluir">
+            {% csrf_token %}
+            <button class="btn" type="submit">Concluir conferência</button>
+        </form>
+        {% endif %}
 
     {% endif %}
 
 </div>
 
-{% if conferencia %}
-<div data-bipagem-area="conferencia">
+{% if conferencia and not so_a_caixa %}
 
+<div class="card" data-bipagem-area="caixas">
+
+    <h2>Caixas</h2>
+
+    {% if caixas %}
+    <div class="tabela-rolagem">
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>Etiqueta</th>
+                <th>Status</th>
+                <th class="centro">Peças</th>
+                <th>Aberta</th>
+                <th>Encerrada</th>
+                <th class="centro">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for caixa in caixas %}
+            <tr>
+                <td>{{ caixa.etiqueta }}</td>
+                <td>{% if caixa.status == "ABERTA" %}{% selo_status "EM_ANDAMENTO" "Aberta" %}{% else %}{% selo_status "ENCERRADA" "Encerrada" %}{% endif %}</td>
+                <td class="centro">{% if caixa.status == "ABERTA" %}em contagem{% else %}{{ caixa.pecas|default:0 }}{% endif %}</td>
+                <td>{{ caixa.aberta_em|date:"d/m H:i" }} · {{ caixa.aberta_por.username }}</td>
+                <td>{% if caixa.encerrada_em %}{{ caixa.encerrada_em|date:"d/m H:i" }} · {{ caixa.encerrada_por.username }}{% else %}-{% endif %}</td>
+                <td class="centro">
+                    <div class="acoes acoes-centro">
+                        {% if caixa.status == "ENCERRADA" %}
+                        <a class="btn btn-secundario btn-pequeno" href="?caixa={{ caixa.id }}#detalhe">Ver peças</a>
+                        {% if pode_bipar and not caixa_aberta %}
+                        <form method="post" action="{% url 'reabrir_caixa' devolucao.id caixa.id %}">
+                            {% csrf_token %}
+                            <button class="btn btn-secundario btn-pequeno" type="submit">Reabrir</button>
+                        </form>
+                        {% endif %}
+                        {% else %}-{% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p>Nenhuma caixa bipada ainda.</p>
+    {% endif %}
+
+    {% if caixa_detalhe %}
+    <h2 id="detalhe">Peças da caixa {{ caixa_detalhe.etiqueta }}</h2>
+    <div class="tabela-rolagem">
+    <table class="tabela">
+        <thead>
+            <tr><th>SKU</th><th>EAN</th><th class="centro">Peças</th></tr>
+        </thead>
+        <tbody>
+            {% for item in itens_detalhe %}
+            <tr>
+                <td>{{ item.sku|default:"EAN não cadastrado" }}</td>
+                <td>{{ item.ean }}</td>
+                <td class="centro">{{ item.quantidade_recebida }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% endif %}
+
+</div>
+
+{% if not cego %}
 <div class="card">
 
     <h2>Físico × XML</h2>
@@ -89,6 +227,7 @@ Conferência {{ devolucao.codigo_processo }}
                 <th class="centro">Recebida</th>
                 <th class="centro">Diferença</th>
                 <th>Resultado</th>
+                <th>Caixas</th>
             </tr>
         </thead>
         <tbody>
@@ -101,52 +240,10 @@ Conferência {{ devolucao.codigo_processo }}
                 <td class="centro">{{ linha.recebida }}</td>
                 <td class="centro">{% if linha.diferenca > 0 %}+{% endif %}{{ linha.diferenca }}</td>
                 <td>{% selo_status linha.resultado linha.rotulo %}</td>
+                <td>{{ linha.caixas|join:", "|default:"-" }}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="7">Nada a conferir.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    </div>
-
-    {% if conferencia.status == "EM_ANDAMENTO" %}
-    <form method="post" action="{% url 'concluir_conferencia' devolucao.id %}"
-          data-confirmar="Concluir a conferência de {{ devolucao.codigo_processo }}? Depois não dá para bipar mais." data-confirmar-botao="Concluir">
-        {% csrf_token %}
-        <button class="btn" type="submit">Concluir conferência</button>
-    </form>
-    {% endif %}
-
-</div>
-
-{% if conferencia.status == "EM_ANDAMENTO" and itens_lidos %}
-<div class="card">
-
-    <h2>Leituras</h2>
-
-    <div class="tabela-rolagem">
-    <table class="tabela">
-        <thead>
-            <tr>
-                <th>SKU</th>
-                <th>EAN</th>
-                <th class="centro">Peças</th>
-                <th class="centro">Ações</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for item in itens_lidos %}
-            <tr>
-                <td>{{ item.sku|default:"EAN não cadastrado" }}</td>
-                <td>{{ item.ean }}</td>
-                <td class="centro">{{ item.quantidade_recebida }}</td>
-                <td class="centro">
-                    <form method="post" action="{% url 'remover_peca_conferencia' devolucao.id item.id %}">
-                        {% csrf_token %}
-                        <button class="btn btn-perigo" type="submit">Tirar 1</button>
-                    </form>
-                </td>
-            </tr>
+            <tr><td colspan="8">Nada a conferir.</td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -155,7 +252,78 @@ Conferência {{ devolucao.codigo_processo }}
 </div>
 {% endif %}
 
+{% if pode_ajustar %}
+<div class="card">
+
+    <h2>Ajuste forçado de quantidade</h2>
+
+    <p>Define a quantidade final de um EAN numa caixa. Fica registrado quem ajustou, quando e de quanto para quanto.{% if conferencia.status == "CONCLUIDA" %} O resultado da conferência é recalculado.{% endif %}</p>
+
+    {% if caixas %}
+    <form method="post" action="{% url 'ajustar_conferencia' devolucao.id %}" class="form-bipagem"
+          data-confirmar="Registrar o ajuste forçado de quantidade?" data-confirmar-botao="Ajustar">
+        {% csrf_token %}
+        <div class="campo-curto">
+            <label for="ajuste-caixa">Caixa</label>
+            <select name="caixa" id="ajuste-caixa" required>
+                {% for caixa in caixas %}
+                <option value="{{ caixa.id }}"{% if caixa_detalhe and caixa_detalhe.id == caixa.id %} selected{% endif %}>{{ caixa.etiqueta }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="campo-curto">
+            <label for="ajuste-ean">EAN</label>
+            <input type="text" name="ean" id="ajuste-ean" autocomplete="off" inputmode="numeric" required>
+        </div>
+        <div class="campo-quantidade">
+            <label for="ajuste-quantidade">Qtd final</label>
+            <input type="number" name="quantidade" id="ajuste-quantidade" min="0" max="{{ quantidade_maxima_ajuste }}" required>
+        </div>
+        <div class="campo-curto">
+            <label for="ajuste-motivo">Motivo (opcional)</label>
+            <input type="text" name="motivo" id="ajuste-motivo" maxlength="200">
+        </div>
+        <button class="btn" type="submit">Ajustar</button>
+    </form>
+    {% else %}
+    <p>Nenhuma caixa bipada ainda.</p>
+    {% endif %}
+
+    {% if ajustes %}
+    <h2>Ajustes registrados</h2>
+    <div class="tabela-rolagem">
+    <table class="tabela">
+        <thead>
+            <tr>
+                <th>Quando</th>
+                <th>Quem</th>
+                <th>Caixa</th>
+                <th>SKU / EAN</th>
+                <th class="centro">De</th>
+                <th class="centro">Para</th>
+                <th>Motivo</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ajuste in ajustes %}
+            <tr>
+                <td>{{ ajuste.ajustado_em|date:"d/m/Y H:i" }}</td>
+                <td>{{ ajuste.ajustado_por.get_full_name|default:ajuste.ajustado_por.username }}</td>
+                <td>{{ ajuste.volume.etiqueta }}</td>
+                <td>{{ ajuste.sku|default:"-" }} / {{ ajuste.ean }}</td>
+                <td class="centro">{{ ajuste.quantidade_anterior }}</td>
+                <td class="centro">{{ ajuste.quantidade_nova }}</td>
+                <td>{{ ajuste.motivo|default:"-" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% endif %}
+
 </div>
+{% endif %}
+
 {% endif %}
 
 {% endblock %}

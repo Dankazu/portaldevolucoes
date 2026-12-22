@@ -3,8 +3,9 @@
 - Administrador (superusuário): vê e faz tudo.
 - Operador: vê todas as lojas; aprova e reprova solicitações; importa e
   valida o XML e as divergências.
-- Conferente: vê todas as lojas; confere a mercadoria física (bipagem,
-  ainda não feita); não aprova nem mexe no XML.
+- Conferente: vê todas as lojas; confere a mercadoria física no CD
+  (bipagem por caixa, às cegas: não vê quantidades esperadas); não aprova
+  nem mexe no XML.
 - Loja: vê e abre só as solicitações e devoluções da loja ligada ao
   seu perfil (sem XML). Sem loja ligada, não vê nada.
 """
@@ -68,6 +69,26 @@ def pode_conferir_fisico(user):
     return papel_do_usuario(user) in (ADMINISTRADOR, PerfilUsuario.CONFERENTE)
 
 
+def pode_ajustar_conferencia(user):
+    """Ajuste forçado de quantidade na conferência: Operador e administrador."""
+
+    return papel_do_usuario(user) in (ADMINISTRADOR, PerfilUsuario.OPERADOR)
+
+
+def pode_ver_conferencia(user):
+    """Abrir as telas da conferência física (o Operador para analisar e ajustar)."""
+
+    return papel_do_usuario(user) in (
+        ADMINISTRADOR, PerfilUsuario.OPERADOR, PerfilUsuario.CONFERENTE
+    )
+
+
+def recebimento_cego(user):
+    """Conferente confere às cegas: não vê faturado, solicitado nem resultado."""
+
+    return papel_do_usuario(user) == PerfilUsuario.CONFERENTE
+
+
 def sem_loja(user):
     """Usuário de loja que ainda não foi ligado a uma loja."""
 
@@ -116,5 +137,8 @@ def contexto_acesso(request):
         "pode_decidir": pode_decidir(user),
         "pode_tratar_xml": pode_tratar_xml(user),
         "pode_conferir_fisico": pode_conferir_fisico(user),
+        "pode_ajustar_conferencia": pode_ajustar_conferencia(user),
+        "pode_ver_conferencia": pode_ver_conferencia(user),
+        "recebimento_cego": recebimento_cego(user),
         "ve_todas_as_lojas": ve_todas_as_lojas(user),
     }

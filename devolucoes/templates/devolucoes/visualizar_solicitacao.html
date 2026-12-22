@@ -61,7 +61,7 @@
                     <th>SKU</th>
                     <th>EAN</th>
                     <th>Família</th>
-                    <th class="centro">Quantidade</th>
+                    {% if not recebimento_cego %}<th class="centro">Quantidade</th>{% endif %}
                     <th class="centro">Foto</th>
                 </tr>
 
@@ -85,9 +85,11 @@
                         {{ item.produto.familia }}
                     </td>
 
+                    {% if not recebimento_cego %}
                     <td class="numero">
                         {{ item.quantidade }}
                     </td>
+                    {% endif %}
 
                     <td class="centro">
 

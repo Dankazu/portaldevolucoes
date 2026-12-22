@@ -4,6 +4,8 @@
 
     // 1) TABELAS: cada célula recebe o nome da coluna (para o modo cartão
     //    no celular) e o mesmo alinhamento do título da coluna.
+    let bipagensPendentes = 0;
+
     function prepararTabelas(raiz) {
         raiz.querySelectorAll("table.tabela, table.tabela-resultado").forEach(function (tabela) {
             const titulos = Array.from(tabela.querySelectorAll("thead th"));
@@ -65,6 +67,13 @@
         const form = e.target;
         if (form.method === "dialog") return;
         if ("bipagem" in form.dataset) return; // tratado na BIPAGEM, abaixo
+        // Outras ações (concluir, tirar peça...) esperam as leituras da fila,
+        // para nada ser enviado depois de a caixa ou a conferência fechar.
+        if (bipagensPendentes > 0) {
+            e.preventDefault();
+            window.alert("Aguarde: ainda há leituras sendo enviadas.");
+            return;
+        }
         if (form.dataset.confirmar && !form.dataset.confirmado) {
             e.preventDefault();
             abrirConfirmacao(form);
@@ -177,7 +186,7 @@
     document.querySelectorAll("form[data-bipagem]").forEach(function (form) {
         if (!window.fetch || !window.DOMParser || !window.FormData) return;
 
-        const campoEan = form.querySelector("[name=ean]");
+        const campoEan = form.querySelector("[data-bipagem-campo]") || form.querySelector("[name=ean]");
         const campoQtd = form.querySelector("[name=quantidade]");
         const aviso = document.createElement("p");
         aviso.className = "bipagem-status";
@@ -192,6 +201,7 @@
 
         function atualizarAviso() {
             const pendentes = fila.length + (enviando ? 1 : 0);
+            bipagensPendentes = pendentes;
             aviso.textContent = pendentes === 0 ? "" :
                 pendentes === 1 ? "Enviando 1 leitura…" : "Enviando " + pendentes + " leituras…";
         }
@@ -230,7 +240,7 @@
             enviando = true;
             atualizarAviso();
             const dados = fila.shift();
-            const ean = dados.get("ean");
+            const ean = dados.get(campoEan.name) || (dados.get("acao") ? "(encerrar caixa)" : "");
             fetch(form.action || window.location.href, {
                 method: "POST",
                 body: dados,
@@ -266,9 +276,18 @@
 
         form.addEventListener("submit", function (e) {
             e.preventDefault();
+            // Botão com ação (ex.: Encerrar caixa) vai pela mesma fila, depois
+            // das leituras que ainda estão indo.
+            const botao = e.submitter;
+            const comAcao = botao && botao.name;
             const ean = (campoEan.value || "").trim();
-            if (!ean) { campoEan.focus(); return; }
-            fila.push(new FormData(form));
+            if (!ean && !comAcao) { campoEan.focus(); return; }
+            const dados = new FormData(form);
+            if (comAcao) {
+                dados.set(campoEan.name, "");
+                dados.set(botao.name, botao.value);
+            }
+            fila.push(dados);
             campoEan.value = "";
             if (campoQtd) campoQtd.value = campoQtd.defaultValue || "1";
             campoEan.focus();

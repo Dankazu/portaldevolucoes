@@ -10,6 +10,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 
 from .models import (
+    AjusteConferencia,
     ConferenciaFisica,
     ItemConferencia,
     PerfilUsuario,
@@ -517,13 +518,41 @@ class ItemConferenciaInline(admin.TabularInline):
 
     can_delete = False
 
-    readonly_fields = (
+    fields = readonly_fields = (
+        "volume",
         "sku",
         "ean",
         "quantidade_recebida",
         "quantidade_faturada",
         "resultado",
     )
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+class AjusteConferenciaInline(admin.TabularInline):
+    """Histórico dos ajustes forçados (feitos pelo Operador no portal)."""
+
+    model = AjusteConferencia
+
+    extra = 0
+
+    can_delete = False
+
+    fields = readonly_fields = (
+        "ajustado_em",
+        "ajustado_por",
+        "volume",
+        "sku",
+        "ean",
+        "quantidade_anterior",
+        "quantidade_nova",
+        "motivo",
+    )
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(ConferenciaFisica)
@@ -561,4 +590,4 @@ class ConferenciaFisicaAdmin(PadraoAdmin):
         "concluida_por",
     )
 
-    inlines = [ItemConferenciaInline]
+    inlines = [ItemConferenciaInline, AjusteConferenciaInline]
