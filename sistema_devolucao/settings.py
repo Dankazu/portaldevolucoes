@@ -172,6 +172,9 @@ LOGOUT_REDIRECT_URL = 'login'
 
 LANGUAGE_CODE = 'pt-br'
 
+# Traduções que faltam no Django (ex.: "Selecione" nas listas).
+LOCALE_PATHS = [BASE_DIR / 'locale']
+
 TIME_ZONE = 'America/Sao_Paulo'
 
 USE_I18N = True

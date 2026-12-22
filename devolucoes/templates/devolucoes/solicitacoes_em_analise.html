@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load portal %}
 
 {% block title %}
 Solicitações em Análise
@@ -45,7 +46,7 @@ Solicitações em Análise
     <p>
 
         Status:
-        {{ solicitacao.get_status_display }}
+        {% selo_status solicitacao.status solicitacao.get_status_display %}
 
     </p>
 
@@ -62,7 +63,7 @@ Solicitações em Análise
 
     <form
         method="post"
-        action="{% url 'aprovar_solicitacao' solicitacao.id %}"
+        action="{% url 'aprovar_solicitacao' solicitacao.id %}" data-confirmar="Aprovar a solicitação {{ solicitacao.codigo }}? Será gerada a devolução com os itens." data-confirmar-botao="Aprovar" data-confirmar-tom="ok"
     >
 
         {% csrf_token %}
@@ -78,7 +79,7 @@ Solicitações em Análise
 
     <form
         method="post"
-        action="{% url 'reprovar_solicitacao' solicitacao.id %}"
+        action="{% url 'reprovar_solicitacao' solicitacao.id %}" data-confirmar="Reprovar a solicitação {{ solicitacao.codigo }}? A loja não poderá seguir com esta devolução." data-confirmar-botao="Reprovar"
     >
 
         {% csrf_token %}

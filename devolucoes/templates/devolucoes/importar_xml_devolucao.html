@@ -6,6 +6,8 @@ Importar XML
 
 {% block content %}
 
+<a class="voltar" href="{% url 'visualizar_devolucao' devolucao.id %}">← Devolução {{ devolucao.codigo_processo }}</a>
+
 <div class="card card-form">
 
     <div class="page-title">

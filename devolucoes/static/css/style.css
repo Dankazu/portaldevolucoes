@@ -1489,3 +1489,220 @@ a.fluxo-card:hover .fluxo-numero{
     color:var(--suave);
     font-size:13px;
 }
+
+/* ==========================
+   SELOS DE STATUS
+========================== */
+
+.selo-status{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:3px 10px;
+    border-radius:999px;
+    font-size:12px;
+    font-weight:600;
+    line-height:1.5;
+    white-space:nowrap;
+}
+
+.selo-status::before{
+    content:"";
+    width:6px;
+    height:6px;
+    border-radius:50%;
+    background:currentColor;
+}
+
+.selo-ok{ background:#eaf7ee; color:#0f7a33; }
+.selo-erro{ background:#fdecec; color:#b42318; }
+.selo-aviso{ background:#fff6db; color:#8a5a00; }
+.selo-neutro{ background:#f0f0f0; color:#4a4a4a; }
+
+/* Ícone dentro de botão. */
+.btn .icone{
+    width:16px;
+    height:16px;
+    flex:none;
+}
+
+/* ==========================
+   TABELAS: alinhamento e, no celular, uma linha vira um cartão.
+========================== */
+
+.tabela .direita,
+.tabela-resultado .direita{
+    text-align:right;
+}
+
+@media (max-width: 600px){
+    .tabela-rolagem .tabela.tabela-cartoes,
+    .tabela.tabela-cartoes,
+    .tabela-resultado.tabela-cartoes{
+        min-width:0;
+    }
+
+    .tabela-cartoes thead{
+        position:absolute;
+        width:1px;
+        height:1px;
+        overflow:hidden;
+        clip:rect(0 0 0 0);
+    }
+
+    .tabela-cartoes,
+    .tabela-cartoes tbody,
+    .tabela-cartoes tr,
+    .tabela-cartoes td{
+        display:block;
+        width:100%;
+    }
+
+    .tabela-cartoes tr{
+        margin:0 0 10px;
+        padding:6px 14px;
+        border:1px solid var(--borda);
+        border-radius:var(--raio);
+        background:var(--branco);
+    }
+
+    .tabela-cartoes tbody tr:hover{
+        background:var(--branco);
+    }
+
+    .tabela-cartoes td,
+    .tabela-cartoes td.centro,
+    .tabela-cartoes td.direita{
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        gap:12px;
+        padding:8px 0;
+        text-align:right;
+    }
+
+    .tabela-cartoes td + td{
+        border-top:1px solid #f0f0f0;
+    }
+
+    .tabela-cartoes tr td:last-child{
+        border-bottom:none;
+    }
+
+    .tabela-cartoes td[data-rotulo]::before{
+        content:attr(data-rotulo);
+        color:var(--suave);
+        font-size:11px;
+        font-weight:600;
+        text-transform:uppercase;
+        letter-spacing:.03em;
+        text-align:left;
+    }
+
+    .tabela-cartoes td > div{
+        justify-content:flex-end;
+    }
+}
+
+/* ==========================
+   CONFIRMAÇÃO (Reprovar, Remover, Aprovar)
+========================== */
+
+dialog.confirmar{
+    margin:auto;
+    width:min(420px, calc(100% - 32px));
+    padding:24px;
+    border:none;
+    border-radius:10px;
+    background:var(--branco);
+    box-shadow:0 24px 60px rgba(0,0,0,.25);
+    color:var(--texto);
+}
+
+dialog.confirmar::backdrop{
+    background:rgba(0,0,0,.45);
+}
+
+.confirmar-texto{
+    margin:0 0 20px;
+    font-size:15px;
+    font-weight:500;
+    line-height:1.5;
+}
+
+.confirmar-acoes{
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+}
+
+@media (prefers-reduced-motion: no-preference){
+    dialog.confirmar[open]{
+        animation:confirmar-entrar .2s ease-out both;
+    }
+
+    dialog.confirmar[open]::backdrop{
+        animation:confirmar-fundo .2s ease-out both;
+    }
+}
+
+@keyframes confirmar-entrar{
+    from{ opacity:0; transform:translateY(8px) scale(.98); }
+    to{ opacity:1; transform:none; }
+}
+
+@keyframes confirmar-fundo{
+    from{ opacity:0; }
+    to{ opacity:1; }
+}
+
+/* ==========================
+   BOTÃO ENVIANDO: trava e mostra que está processando.
+========================== */
+
+.btn.enviando{
+    position:relative;
+    color:transparent !important;
+    pointer-events:none;
+    opacity:.85;
+}
+
+.btn.enviando::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    width:16px;
+    height:16px;
+    margin:auto;
+    border:2px solid rgba(255,255,255,.4);
+    border-top-color:#fff;
+    border-radius:50%;
+    animation:girar .7s linear infinite;
+}
+
+.btn-secundario.enviando::after,
+.btn-claro.enviando::after{
+    border-color:rgba(0,0,0,.2);
+    border-top-color:#000;
+}
+
+@keyframes girar{
+    to{ transform:rotate(360deg); }
+}
+
+/* Link de voltar no topo das telas de detalhe. */
+.voltar{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    margin:0 0 14px;
+    color:var(--suave);
+    font-size:13px;
+    text-decoration:none;
+    transition:color .2s, gap .2s;
+}
+
+.voltar:hover{
+    gap:10px;
+    color:var(--preto);
+}

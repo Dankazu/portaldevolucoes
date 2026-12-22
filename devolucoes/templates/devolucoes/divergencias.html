@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load portal %}
 
 {% block title %}
 Divergências
@@ -72,7 +73,7 @@ Divergências
                     <td>{{ divergencia.quantidade_planilha }}</td>
                     <td>{{ divergencia.quantidade_xml }}</td>
                     <td class="{% if divergencia.status == 'OK' %}resultado-ok{% else %}resultado-erro{% endif %}">
-                        {{ divergencia.get_status_display }}
+                        {% selo_status divergencia.status divergencia.get_status_display %}
                     </td>
                 </tr>
 

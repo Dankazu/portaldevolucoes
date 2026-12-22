@@ -9,15 +9,18 @@ class Loja(models.Model):
     numero_loja = models.CharField(
         max_length=20,
         unique=True,
-        db_index=True
+        db_index=True,
+        verbose_name="número da loja"
     )
 
     nome_loja = models.CharField(
-        max_length=200
+        max_length=200,
+        verbose_name="nome da loja"
     )
 
     ativo = models.BooleanField(
-        default=True
+        default=True,
+        verbose_name="ativo"
     )
 
     class Meta:
@@ -34,28 +37,34 @@ class Produto(models.Model):
     sku = models.CharField(
         max_length=50,
         unique=True,
-        db_index=True
+        db_index=True,
+        verbose_name="SKU"
     )
 
     ean = models.CharField(
         max_length=20,
-        db_index=True
+        db_index=True,
+        verbose_name="EAN"
     )
 
     familia = models.CharField(
-        max_length=100
+        max_length=100,
+        verbose_name="família"
     )
 
     ativo = models.BooleanField(
-        default=True
+        default=True,
+        verbose_name="ativo"
     )
 
     data_cadastro = models.DateTimeField(
-        auto_now_add=True
+        auto_now_add=True,
+        verbose_name="data de cadastro"
     )
 
     data_atualizacao = models.DateTimeField(
-        auto_now=True
+        auto_now=True,
+        verbose_name="data de atualização"
     )
 
     class Meta:
@@ -104,13 +113,15 @@ class Devolucao(models.Model):
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        related_name="devolucoes_geradas"
-)
+        related_name="devolucoes_geradas",
+        verbose_name="solicitação de origem"
+    )
 
     codigo_processo = models.CharField(
         max_length=20,
         unique=True,
-        db_index=True
+        db_index=True,
+        verbose_name="código do processo"
     )
 
     tipo = models.CharField(
@@ -126,14 +137,16 @@ class Devolucao(models.Model):
     nota_fiscal_origem = models.CharField(
         max_length=255,
         blank=True,
-        null=True
+        null=True,
+        verbose_name="nota fiscal de origem"
     )
 
-    data_solicitacao = models.DateField()
+    data_solicitacao = models.DateField(verbose_name="data da solicitação")
 
     data_prevista_cd = models.DateField(
         blank=True,
-        null=True
+        null=True,
+        verbose_name="data prevista no CD"
     )
 
     status = models.CharField(
@@ -150,11 +163,13 @@ class Devolucao(models.Model):
     criado_por = models.ForeignKey(
         User,
         on_delete=models.PROTECT,
-        related_name="devolucoes_criadas"
+        related_name="devolucoes_criadas",
+        verbose_name="criado por"
     )
 
     criado_em = models.DateTimeField(
-        auto_now_add=True
+        auto_now_add=True,
+        verbose_name="criado em"
     )
 
     class Meta:
@@ -187,7 +202,8 @@ class ItemDevolucao(models.Model):
 
     devolucao = models.ForeignKey(
         Devolucao,
-        on_delete=models.CASCADE
+        on_delete=models.CASCADE,
+        verbose_name="devolução"
     )
 
     produto = models.ForeignKey(
@@ -200,33 +216,39 @@ class ItemDevolucao(models.Model):
     nota_fiscal_origem = models.CharField(
         max_length=50,
         blank=True,
-        null=True
+        null=True,
+        verbose_name="nota fiscal de origem"
     )
 
     sku = models.CharField(
-        max_length=50
+        max_length=50,
+        verbose_name="SKU"
     )
 
     ean = models.CharField(
         max_length=50,
         blank=True,
-        null=True
+        null=True,
+        verbose_name="EAN"
     )
 
     cfop = models.CharField(
         max_length=10,
         blank=True,
-        null=True
+        null=True,
+        verbose_name="CFOP"
     )
 
-    quantidade_solicitada = models.IntegerField()
+    quantidade_solicitada = models.IntegerField(verbose_name="quantidade solicitada")
 
     quantidade_xml_origem = models.IntegerField(
-        default=0
+        default=0,
+        verbose_name="quantidade no XML de origem"
     )
 
     quantidade_xml_devolucao = models.IntegerField(
-        default=0
+        default=0,
+        verbose_name="quantidade no XML de devolução"
     )
 
     aprovado = models.BooleanField(
@@ -234,19 +256,22 @@ class ItemDevolucao(models.Model):
     )
 
     divergencia = models.BooleanField(
-        default=False
+        default=False,
+        verbose_name="divergência"
     )
 
     status_validacao = models.CharField(
         max_length=30,
         choices=STATUS_VALIDACAO,
-        default="PENDENTE"
+        default="PENDENTE",
+        verbose_name="status da validação"
     )
 
     valor_unitario = models.DecimalField(
         max_digits=12,
         decimal_places=2,
-        default=0
+        default=0,
+        verbose_name="valor unitário"
     )
 
     class Meta:
@@ -264,30 +289,35 @@ class ItemXMLOrigem(models.Model):
 
     devolucao = models.ForeignKey(
         Devolucao,
-        on_delete=models.CASCADE
+        on_delete=models.CASCADE,
+        verbose_name="devolução"
     )
 
     numero_nf = models.CharField(
         max_length=50,
         blank=True,
-        null=True
+        null=True,
+        verbose_name="número da NF"
     )
 
     sku = models.CharField(
         max_length=50,
-        db_index=True
+        db_index=True,
+        verbose_name="SKU"
     )
 
     ean = models.CharField(
         max_length=50,
         blank=True,
-        null=True
+        null=True,
+        verbose_name="EAN"
     )
 
     cfop = models.CharField(
         max_length=10,
         blank=True,
-        null=True
+        null=True,
+        verbose_name="CFOP"
     )
 
     quantidade = models.IntegerField(
@@ -297,11 +327,13 @@ class ItemXMLOrigem(models.Model):
     arquivo_xml = models.CharField(
         max_length=255,
         blank=True,
-        null=True
+        null=True,
+        verbose_name="arquivo XML"
     )
 
     data_importacao = models.DateTimeField(
-        auto_now_add=True
+        auto_now_add=True,
+        verbose_name="data de importação"
     )
 
     class Meta:
@@ -336,31 +368,37 @@ class Divergencia(models.Model):
 
     devolucao = models.ForeignKey(
         Devolucao,
-        on_delete=models.CASCADE
+        on_delete=models.CASCADE,
+        verbose_name="devolução"
     )
 
     sku = models.CharField(
-        max_length=50
+        max_length=50,
+        verbose_name="SKU"
     )
 
     quantidade_planilha = models.IntegerField(
-        default=0
+        default=0,
+        verbose_name="quantidade na planilha"
     )
 
     quantidade_xml = models.IntegerField(
-        default=0
+        default=0,
+        verbose_name="quantidade no XML"
     )
 
     ean = models.CharField(
         max_length=50,
         blank=True,
-        null=True
+        null=True,
+        verbose_name="EAN"
     )
 
     cfop = models.CharField(
         max_length=10,
         blank=True,
-        null=True
+        null=True,
+        verbose_name="CFOP"
     )
 
     status = models.CharField(
@@ -369,7 +407,8 @@ class Divergencia(models.Model):
     )
 
     criado_em = models.DateTimeField(
-        auto_now_add=True
+        auto_now_add=True,
+        verbose_name="criado em"
     )
 
     class Meta:
@@ -393,7 +432,8 @@ class DemandaAprovacao(models.Model):
 
     devolucao = models.ForeignKey(
         Devolucao,
-        on_delete=models.CASCADE
+        on_delete=models.CASCADE,
+        verbose_name="devolução"
     )
 
     motivo = models.TextField()
@@ -406,11 +446,13 @@ class DemandaAprovacao(models.Model):
 
     observacao_admin = models.TextField(
         blank=True,
-        null=True
+        null=True,
+        verbose_name="observação do administrador"
     )
 
     data_criacao = models.DateTimeField(
-        auto_now_add=True
+        auto_now_add=True,
+        verbose_name="data de criação"
     )
 
     class Meta:
@@ -448,7 +490,8 @@ class SolicitacaoDevolucao(models.Model):
 
     codigo = models.CharField(
         max_length=20,
-        unique=True
+        unique=True,
+        verbose_name="código"
     )
 
     loja = models.ForeignKey(
@@ -469,16 +512,19 @@ class SolicitacaoDevolucao(models.Model):
 
     observacao = models.TextField(
         blank=True,
-        null=True
+        null=True,
+        verbose_name="observação"
     )
 
     criado_por = models.ForeignKey(
         User,
-        on_delete=models.PROTECT
+        on_delete=models.PROTECT,
+        verbose_name="criado por"
     )
 
     criado_em = models.DateTimeField(
-        auto_now_add=True
+        auto_now_add=True,
+        verbose_name="criado em"
     )
 
     class Meta:
@@ -499,7 +545,8 @@ class ItemSolicitacao(models.Model):
 
     solicitacao = models.ForeignKey(
         SolicitacaoDevolucao,
-        on_delete=models.CASCADE
+        on_delete=models.CASCADE,
+        verbose_name="solicitação"
     )
 
     produto = models.ForeignKey(
@@ -532,7 +579,8 @@ class FotoItemSolicitacao(models.Model):
     item_solicitacao = models.ForeignKey(
         ItemSolicitacao,
         on_delete=models.CASCADE,
-        related_name="fotos"
+        related_name="fotos",
+        verbose_name="item da solicitação"
     )
 
     foto = models.ImageField(
@@ -540,7 +588,8 @@ class FotoItemSolicitacao(models.Model):
     )
 
     criado_em = models.DateTimeField(
-        auto_now_add=True
+        auto_now_add=True,
+        verbose_name="criado em"
     )
 
     class Meta:
@@ -564,22 +613,26 @@ class VersaoRegra(models.Model):
     """Texto completo das regras de negócio em cada versão."""
 
     numero = models.PositiveIntegerField(
-        unique=True
+        unique=True,
+        verbose_name="número"
     )
 
     titulo = models.CharField(
-        max_length=200
+        max_length=200,
+        verbose_name="título"
     )
 
     texto = models.TextField()
 
     criado_por = models.ForeignKey(
         User,
-        on_delete=models.PROTECT
+        on_delete=models.PROTECT,
+        verbose_name="criado por"
     )
 
     criado_em = models.DateTimeField(
-        auto_now_add=True
+        auto_now_add=True,
+        verbose_name="criado em"
     )
 
     class Meta:
@@ -614,10 +667,11 @@ class TesteRegra(models.Model):
     versao = models.ForeignKey(
         VersaoRegra,
         on_delete=models.CASCADE,
-        related_name="testes"
+        related_name="testes",
+        verbose_name="versão"
     )
 
-    descricao = models.TextField()
+    descricao = models.TextField(verbose_name="descrição")
 
     class Meta:
 
@@ -715,16 +769,19 @@ class ResultadoTeste(models.Model):
     funcionou = models.BooleanField()
 
     observacao = models.TextField(
-        blank=True
+        blank=True,
+        verbose_name="observação"
     )
 
     usuario = models.ForeignKey(
         User,
-        on_delete=models.PROTECT
+        on_delete=models.PROTECT,
+        verbose_name="usuário"
     )
 
     criado_em = models.DateTimeField(
-        auto_now_add=True
+        auto_now_add=True,
+        verbose_name="criado em"
     )
 
     class Meta:

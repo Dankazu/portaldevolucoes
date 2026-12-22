@@ -1,10 +1,13 @@
 {% extends 'base.html' %}
+{% load portal %}
 
 {% block title %}
 {{ solicitacao.codigo }}
 {% endblock %}
 
 {% block content %}
+
+{% if solicitacao.status == "EM_ANALISE" and user.is_superuser %}<a class="voltar" href="{% url 'solicitacoes_em_analise' %}">← Solicitações em análise</a>{% else %}<a class="voltar" href="/">← Início</a>{% endif %}
 
 <div class="card">
 
@@ -26,7 +29,7 @@
 
         <div>
             <dt>Status</dt>
-            <dd>{{ solicitacao.get_status_display }}</dd>
+            <dd>{% selo_status solicitacao.status solicitacao.get_status_display %}</dd>
         </div>
 
         {% if solicitacao.observacao %}
@@ -148,7 +151,7 @@
 
         <form
             method="post"
-            action="{% url 'aprovar_solicitacao' solicitacao.id %}"
+            action="{% url 'aprovar_solicitacao' solicitacao.id %}" data-confirmar="Aprovar a solicitação {{ solicitacao.codigo }}? Será gerada a devolução com os itens." data-confirmar-botao="Aprovar" data-confirmar-tom="ok"
         >
 
             {% csrf_token %}
@@ -164,7 +167,7 @@
 
         <form
             method="post"
-            action="{% url 'reprovar_solicitacao' solicitacao.id %}"
+            action="{% url 'reprovar_solicitacao' solicitacao.id %}" data-confirmar="Reprovar a solicitação {{ solicitacao.codigo }}? A loja não poderá seguir com esta devolução." data-confirmar-botao="Reprovar"
         >
 
             {% csrf_token %}

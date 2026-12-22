@@ -123,12 +123,15 @@
                                 class="btn btn-secundario btn-pequeno"
                                 href="{% url 'upload_foto_item' item.id %}"
                             >
-                                📷 Foto
+                                <svg class="icone" aria-hidden="true" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></g></svg>
+                                Foto
                             </a>
 
                             <form
                                 method="post"
                                 action="{% url 'remover_item_solicitacao' item.id %}"
+                                data-confirmar="Remover o item {{ item.produto.sku }} desta solicitação?"
+                                data-confirmar-botao="Remover"
                             >
 
                                 {% csrf_token %}

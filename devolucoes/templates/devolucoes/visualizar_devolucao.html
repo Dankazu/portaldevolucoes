@@ -1,10 +1,13 @@
 {% extends 'base.html' %}
+{% load portal %}
 
 {% block title %}
 {{ devolucao.codigo_processo }} | TODOMODA
 {% endblock %}
 
 {% block content %}
+
+{% if user.is_staff %}<a class="voltar" href="{% url 'admin:devolucoes_devolucao_changelist' %}">← Devoluções</a>{% else %}<a class="voltar" href="/">← Início</a>{% endif %}
 
 <div class="central-devolucao">
 
@@ -23,7 +26,7 @@
 
         <p>
             <strong>Status:</strong>
-            {{ devolucao.get_status_display }}
+            {% selo_status devolucao.status devolucao.get_status_display %}
         </p>
 
         <p>
@@ -78,7 +81,7 @@
                         </td>
 
                         <td class="centro">
-                            {{ item.get_status_validacao_display }}
+                            {% selo_status item.status_validacao item.get_status_validacao_display %}
                         </td>
                     </tr>
 
@@ -267,7 +270,7 @@
                             {% else %}
 
                             <span class="status-pendente">
-                                {{ divergencia.get_status_display }}
+                                {% selo_status divergencia.status divergencia.get_status_display %}
                             </span>
 
                             {% endif %}

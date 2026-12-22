@@ -164,7 +164,10 @@
             mostrar();
         });
         document.addEventListener("submit", function (evento) {
-            if (!evento.defaultPrevented && evento.target.target !== "_blank") mostrar();
+            // Espera os outros avisos (ex.: confirmação) decidirem se o envio segue.
+            setTimeout(function () {
+                if (!evento.defaultPrevented && evento.target.method !== "dialog" && evento.target.target !== "_blank") mostrar();
+            }, 0);
         });
         window.addEventListener("pageshow", function () { barra.classList.remove("ativo"); });
     })();
