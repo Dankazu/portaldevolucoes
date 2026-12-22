@@ -46,12 +46,12 @@ TODOMODA | Portal de Devoluções
         </li>
 
         <li class="fluxo-etapa">
-            <a class="fluxo-card" href="/admin/devolucoes/devolucao/">
+            {% if user.is_staff %}<a class="fluxo-card" href="/admin/devolucoes/devolucao/">{% else %}<div class="fluxo-card">{% endif %}
                 <span class="fluxo-numero">3</span>
                 <span class="fluxo-quem">Automático</span>
                 <h3>Devolução gerada</h3>
                 <p>A aprovação cria a devolução com os itens aprovados.</p>
-            </a>
+            {% if user.is_staff %}</a>{% else %}</div>{% endif %}
         </li>
 
         <li class="fluxo-etapa">
@@ -114,6 +114,7 @@ TODOMODA | Portal de Devoluções
             </p>
         </a>
 
+{% if user.is_staff %}
         <a
             class="card"
             href="/admin/devolucoes/demandaaprovacao/"
@@ -137,6 +138,7 @@ TODOMODA | Portal de Devoluções
                 Cadastros e manutenção.
             </p>
         </a>
+        {% endif %}
 
         {% if user.is_superuser %}
 

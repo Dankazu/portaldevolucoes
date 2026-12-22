@@ -10,6 +10,7 @@ from .models import (
     Devolucao,
     ItemXMLOrigem,
     Loja,
+    PerfilUsuario,
     Produto,
     SolicitacaoDevolucao,
     TesteRegra,
@@ -100,10 +101,12 @@ class ImportarXMLTests(TestCase):
 
     def test_tela_importa_xml(self):
         usuario = User.objects.create_user("maria", password="senha-teste-1")
+        loja = Loja.objects.create(numero_loja="1", nome_loja="Loja 1")
+        PerfilUsuario.objects.create(usuario=usuario, loja=loja)
         self.client.force_login(usuario)
         devolucao = Devolucao.objects.create(
             codigo_processo="DEVLOG-0001", tipo="DEVLOG",
-            loja=Loja.objects.create(numero_loja="1", nome_loja="Loja 1"),
+            loja=loja,
             data_solicitacao="2026-12-21", criado_por=usuario,
         )
         self.assertContains(self.client.get(reverse("importar_xml")), "Validar XML")
@@ -152,6 +155,7 @@ class FluxoTests(TestCase):
         self.comum = User.objects.create_user("loja", password="x")
         self.client.force_login(self.admin)
         self.loja = Loja.objects.create(numero_loja="1", nome_loja="Loja 1")
+        PerfilUsuario.objects.create(usuario=self.comum, loja=self.loja)
         for i in (1, 2, 3):
             Produto.objects.create(
                 sku=f"8426370{i}", ean=f"779924704728{i}", familia="Acessórios"
@@ -609,3 +613,174 @@ class ImportarLojasTests(TestCase):
         resposta = self.enviar(planilha_lojas([(1, "Um", "Activa", "X")]))
         self.assertEqual(resposta.status_code, 403)
         self.assertEqual(Loja.objects.count(), 0)
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class VisaoDeLojaTests(TestCase):
+    """Usuário de loja só vê e abre o que é da loja dele."""
+
+    def setUp(self):
+        self.loja_a = Loja.objects.create(numero_loja="10", nome_loja="Loja A")
+        self.loja_b = Loja.objects.create(numero_loja="20", nome_loja="Loja B")
+        self.admin = User.objects.create_superuser("chefe", password="x")
+        self.ana = User.objects.create_user("ana", password="x")
+        self.beto = User.objects.create_user("beto", password="x")
+        self.sem_loja = User.objects.create_user("solto", password="x")
+        PerfilUsuario.objects.create(usuario=self.ana, loja=self.loja_a)
+        PerfilUsuario.objects.create(usuario=self.beto, loja=self.loja_b)
+        self.produto = Produto.objects.create(
+            sku="84263701", ean="7799247047281", familia="Acessórios"
+        )
+
+        self.sol_a = self.solicitacao(self.loja_a, self.ana, "SOL-00001")
+        self.sol_b = self.solicitacao(self.loja_b, self.beto, "SOL-00002")
+        self.item_b = self.sol_b.itemsolicitacao_set.get()
+        self.dev_a = self.devolucao(self.loja_a, self.ana, "DEVLOG-0001")
+        self.dev_b = self.devolucao(self.loja_b, self.beto, "DEVLOG-0002")
+
+    def solicitacao(self, loja, usuario, codigo, status="EM_ANALISE"):
+        from .models import ItemSolicitacao
+
+        solicitacao = SolicitacaoDevolucao.objects.create(
+            codigo=codigo, loja=loja, motivo="ENXOVAL", criado_por=usuario,
+            status=status,
+        )
+        ItemSolicitacao.objects.create(
+            solicitacao=solicitacao, produto=self.produto, quantidade=1
+        )
+        return solicitacao
+
+    def devolucao(self, loja, usuario, codigo):
+        return Devolucao.objects.create(
+            codigo_processo=codigo, tipo="DEVLOG", loja=loja,
+            data_solicitacao="2026-12-21", criado_por=usuario,
+        )
+
+    def test_nao_abre_o_que_e_de_outra_loja(self):
+        self.client.force_login(self.ana)
+        aberta_b = self.solicitacao(self.loja_b, self.beto, "SOL-00003", "ABERTA")
+        item_aberto_b = aberta_b.itemsolicitacao_set.get()
+
+        for url in (
+            reverse("visualizar_solicitacao", args=[self.sol_b.id]),
+            reverse("adicionar_item_solicitacao", args=[aberta_b.id]),
+            reverse("upload_foto_item", args=[item_aberto_b.id]),
+            reverse("visualizar_devolucao", args=[self.dev_b.id]),
+            reverse("importar_xml_devolucao", args=[self.dev_b.id]),
+        ):
+            self.assertEqual(self.client.get(url).status_code, 404, url)
+
+        for url in (
+            reverse("adicionar_item_solicitacao", args=[aberta_b.id]),
+            reverse("finalizar_solicitacao", args=[aberta_b.id]),
+            reverse("remover_item_solicitacao", args=[item_aberto_b.id]),
+            reverse("upload_foto_item", args=[item_aberto_b.id]),
+            reverse("validar_xml_devolucao", args=[self.dev_b.id]),
+        ):
+            self.assertEqual(self.client.post(url).status_code, 404, url)
+
+        aberta_b.refresh_from_db()
+        self.assertEqual(aberta_b.status, "ABERTA")
+        self.assertTrue(aberta_b.itemsolicitacao_set.exists())
+
+    def test_abre_o_que_e_da_propria_loja(self):
+        self.client.force_login(self.ana)
+        for url in (
+            reverse("visualizar_solicitacao", args=[self.sol_a.id]),
+            reverse("visualizar_devolucao", args=[self.dev_a.id]),
+            reverse("importar_xml_devolucao", args=[self.dev_a.id]),
+        ):
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_listas_mostram_so_a_propria_loja(self):
+        self.client.force_login(self.ana)
+
+        analise = self.client.get(reverse("solicitacoes_em_analise"))
+        self.assertContains(analise, "SOL-00001")
+        self.assertNotContains(analise, "SOL-00002")
+
+        for nome in ("importar_xml", "analisar_divergencias"):
+            tela = self.client.get(reverse(nome))
+            self.assertContains(tela, "DEVLOG-0001")
+            self.assertNotContains(tela, "DEVLOG-0002")
+
+        nova = self.client.get(reverse("nova_solicitacao"))
+        self.assertContains(nova, "Loja A")
+        self.assertNotContains(nova, "Loja B")
+
+    def test_nao_escolhe_devolucao_de_outra_loja_no_post(self):
+        self.client.force_login(self.ana)
+        resposta = self.client.post(reverse("importar_xml"), {
+            "devolucao": self.dev_b.id,
+            "arquivos_xml": nota([("84263701", 1)]),
+        })
+        self.assertEqual(resposta.status_code, 200)
+        self.assertFalse(ItemXMLOrigem.objects.filter(devolucao=self.dev_b).exists())
+
+        resposta = self.client.post(
+            reverse("analisar_divergencias"), {"devolucao": self.dev_b.id}
+        )
+        self.assertEqual(resposta.status_code, 200)
+        self.assertFalse(resposta.context["form"].is_valid())
+
+    def test_nao_abre_solicitacao_para_outra_loja(self):
+        self.client.force_login(self.ana)
+        antes = SolicitacaoDevolucao.objects.count()
+        resposta = self.client.post(reverse("nova_solicitacao"), {
+            "loja": self.loja_b.id, "motivo": "ENXOVAL", "observacao": "",
+        })
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(SolicitacaoDevolucao.objects.count(), antes)
+
+        self.client.post(reverse("nova_solicitacao"), {
+            "loja": self.loja_a.id, "motivo": "ENXOVAL", "observacao": "",
+        })
+        self.assertEqual(
+            SolicitacaoDevolucao.objects.order_by("-id").first().loja, self.loja_a
+        )
+
+    def test_usuario_sem_loja_nao_ve_nada(self):
+        self.client.force_login(self.sem_loja)
+        analise = self.client.get(reverse("solicitacoes_em_analise"))
+        self.assertNotContains(analise, "SOL-0000")
+        self.assertContains(analise, "não está ligado a uma loja")
+        self.assertEqual(
+            self.client.get(
+                reverse("visualizar_solicitacao", args=[self.sol_a.id])
+            ).status_code, 404
+        )
+        nova = self.client.get(reverse("nova_solicitacao"))
+        self.assertNotContains(nova, "Loja A")
+
+    def test_administrador_ve_tudo_e_aprova(self):
+        self.client.force_login(self.admin)
+        analise = self.client.get(reverse("solicitacoes_em_analise"))
+        self.assertContains(analise, "SOL-00001")
+        self.assertContains(analise, "SOL-00002")
+        self.assertEqual(
+            self.client.get(
+                reverse("visualizar_devolucao", args=[self.dev_b.id])
+            ).status_code, 200
+        )
+        self.client.post(reverse("aprovar_solicitacao", args=[self.sol_b.id]))
+        self.sol_b.refresh_from_db()
+        self.assertEqual(self.sol_b.status, "APROVADA")
+
+    def test_loja_nao_aprova_nem_a_propria(self):
+        self.client.force_login(self.ana)
+        for nome in ("aprovar_solicitacao", "reprovar_solicitacao"):
+            self.client.post(reverse(nome, args=[self.sol_a.id]))
+            self.sol_a.refresh_from_db()
+            self.assertEqual(self.sol_a.status, "EM_ANALISE")
+
+    def test_menu_sem_cadastros_para_loja(self):
+        self.client.force_login(self.ana)
+        inicio = self.client.get(reverse("home"))
+        self.assertNotContains(inicio, "/admin/devolucoes/demandaaprovacao/")
+        self.assertNotContains(inicio, 'href="/admin/"')
+
+    def test_vinculo_pelo_cadastro_de_usuario(self):
+        self.client.force_login(self.admin)
+        tela = self.client.get(reverse("admin:auth_user_change", args=[self.ana.id]))
+        self.assertContains(tela, "Loja do usuário")
+        self.assertContains(self.client.get(reverse("admin:auth_user_changelist")), "Loja A")

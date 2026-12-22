@@ -29,6 +29,13 @@ from .models import (
     FotoItemSolicitacao
 )
 
+from .acesso import (
+    devolucoes_visiveis,
+    eh_administrador,
+    loja_do_usuario,
+    solicitacoes_visiveis,
+)
+
 from .services.importar_produtos import (
     importar_produtos
 )
@@ -111,7 +118,25 @@ def gerar_codigo(tipo):
     return f"{tipo}-{numero:04d}"
 
 
+def avisar_sem_loja(request):
+    """Usuário de loja ainda sem loja ligada: avisa em vez de mostrar tudo."""
+
+    if not eh_administrador(request.user) and loja_do_usuario(request.user) is None:
+
+        messages.warning(
+            request,
+            "Seu usuário ainda não está ligado a uma loja. "
+            "Peça ao administrador para fazer o vínculo."
+        )
+
+        return True
+
+    return False
+
+
 def home(request):
+
+    avisar_sem_loja(request)
 
     return render(
         request,
@@ -123,7 +148,7 @@ def nova_devolucao(request):
 
     if request.method == "POST":
 
-        form = DevolucaoForm(request.POST)
+        form = DevolucaoForm(request.POST, user=request.user)
 
         if form.is_valid():
 
@@ -150,7 +175,7 @@ def nova_devolucao(request):
 
     else:
 
-        form = DevolucaoForm()
+        form = DevolucaoForm(user=request.user)
 
     return render(
         request,
@@ -166,7 +191,8 @@ def importar_xml(request):
 
     form = ImportarXMLForm(
         request.POST or None,
-        request.FILES or None
+        request.FILES or None,
+        user=request.user
     )
 
     if request.method == "POST" and form.is_valid():
@@ -211,7 +237,8 @@ def analisar_divergencias(request):
     if request.method == "POST":
 
         form = AnaliseDivergenciaForm(
-            request.POST
+            request.POST,
+            user=request.user
         )
 
         if form.is_valid():
@@ -248,7 +275,7 @@ def analisar_divergencias(request):
 
     else:
 
-        form = AnaliseDivergenciaForm()
+        form = AnaliseDivergenciaForm(user=request.user)
 
     return render(
         request,
@@ -314,7 +341,8 @@ def nova_solicitacao(request):
     if request.method == "POST":
 
         form = SolicitacaoDevolucaoForm(
-            request.POST
+            request.POST,
+            user=request.user
         )
 
         if form.is_valid():
@@ -364,7 +392,14 @@ def nova_solicitacao(request):
 
     else:
 
-        form = SolicitacaoDevolucaoForm()
+        avisar_sem_loja(request)
+
+        form = SolicitacaoDevolucaoForm(user=request.user)
+
+        loja = loja_do_usuario(request.user)
+
+        if loja is not None and not eh_administrador(request.user):
+            form.fields["loja"].initial = loja
 
     return render(
 
@@ -384,7 +419,7 @@ def adicionar_item_solicitacao(
 ):
 
     solicitacao = get_object_or_404(
-        SolicitacaoDevolucao,
+        solicitacoes_visiveis(request.user),
         id=solicitacao_id
     )
 
@@ -509,7 +544,9 @@ def remover_item_solicitacao(
 ):
 
     item = get_object_or_404(
-        ItemSolicitacao,
+        ItemSolicitacao.objects.filter(
+            solicitacao__in=solicitacoes_visiveis(request.user)
+        ),
         id=item_id
     )
 
@@ -547,7 +584,7 @@ def finalizar_solicitacao(
 ):
 
     solicitacao = get_object_or_404(
-        SolicitacaoDevolucao.objects.select_for_update(),
+        solicitacoes_visiveis(request.user).select_for_update(),
         id=solicitacao_id
     )
 
@@ -607,8 +644,10 @@ def finalizar_solicitacao(
 
 def solicitacoes_em_analise(request):
 
+    avisar_sem_loja(request)
+
     solicitacoes = (
-        SolicitacaoDevolucao.objects
+        solicitacoes_visiveis(request.user)
         .filter(
             status="EM_ANALISE"
         )
@@ -769,7 +808,7 @@ def visualizar_solicitacao(
 ):
 
     solicitacao = get_object_or_404(
-        SolicitacaoDevolucao,
+        solicitacoes_visiveis(request.user),
         id=solicitacao_id
     )
 
@@ -802,6 +841,8 @@ def upload_foto_item(
         ItemSolicitacao.objects.select_related(
             "solicitacao",
             "produto"
+        ).filter(
+            solicitacao__in=solicitacoes_visiveis(request.user)
         ),
         id=item_id
     )
@@ -856,7 +897,7 @@ def visualizar_devolucao(
 ):
 
     devolucao = get_object_or_404(
-        Devolucao,
+        devolucoes_visiveis(request.user),
         id=devolucao_id
     )
 
@@ -892,7 +933,7 @@ def importar_xml_devolucao(
 ):
 
     devolucao = get_object_or_404(
-        Devolucao,
+        devolucoes_visiveis(request.user),
         id=devolucao_id
     )
 
@@ -937,7 +978,7 @@ def importar_xml_devolucao(
 def validar_xml_devolucao(request, devolucao_id):
 
     devolucao = get_object_or_404(
-        Devolucao,
+        devolucoes_visiveis(request.user),
         id=devolucao_id
     )
 

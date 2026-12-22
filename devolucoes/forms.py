@@ -2,7 +2,24 @@ from django import forms
 from .models import Devolucao
 
 
-class DevolucaoForm(forms.ModelForm):
+class PorUsuarioMixin:
+    """Formulários que recebem user=... e limitam as listas à visão de loja."""
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        from .acesso import devolucoes_visiveis, lojas_visiveis
+
+        if "loja" in self.fields:
+            self.fields["loja"].queryset = lojas_visiveis(user)
+
+        if "devolucao" in self.fields:
+            self.fields["devolucao"].queryset = (
+                devolucoes_visiveis(user).order_by("-id")
+            )
+
+
+class DevolucaoForm(PorUsuarioMixin, forms.ModelForm):
 
     data_solicitacao = forms.DateField(
         widget=forms.DateInput(
@@ -45,10 +62,10 @@ class MultipleFileField(forms.FileField):
         return [data]
 
 
-class ImportarXMLForm(forms.Form):
+class ImportarXMLForm(PorUsuarioMixin, forms.Form):
 
     devolucao = forms.ModelChoiceField(
-        queryset=Devolucao.objects.all().order_by("-id"),
+        queryset=Devolucao.objects.none(),
         label="Devolução"
     )
 
@@ -62,10 +79,10 @@ class ImportarXMLDevolucaoForm(forms.Form):
         label="XMLs de Origem"
     )
 
-class AnaliseDivergenciaForm(forms.Form):
+class AnaliseDivergenciaForm(PorUsuarioMixin, forms.Form):
 
     devolucao = forms.ModelChoiceField(
-        queryset=Devolucao.objects.all().order_by("-id"),
+        queryset=Devolucao.objects.none(),
         label="Devolução"
     )
 
@@ -78,7 +95,7 @@ class ImportarProdutosForm(forms.Form):
 from .models import SolicitacaoDevolucao
 
 
-class SolicitacaoDevolucaoForm(forms.ModelForm):
+class SolicitacaoDevolucaoForm(PorUsuarioMixin, forms.ModelForm):
 
     class Meta:
 

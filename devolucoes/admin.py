@@ -6,7 +6,11 @@ from django.urls import path, reverse
 
 from .services.importar_lojas import PlanilhaInvalida, importar_lojas
 
+from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import User
+
 from .models import (
+    PerfilUsuario,
     Loja,
     Produto,
     Devolucao,
@@ -448,3 +452,41 @@ admin.site.enable_nav_sidebar = False
 admin.site.site_header = "TODOMODA | Administração"
 admin.site.site_title = "TODOMODA"
 admin.site.index_title = "Administração do portal"
+
+
+class PerfilUsuarioInline(admin.StackedInline):
+    """Visão de loja: a loja do usuário fica no próprio cadastro dele."""
+
+    model = PerfilUsuario
+
+    can_delete = False
+
+    verbose_name = "Loja do usuário"
+
+    verbose_name_plural = "Loja do usuário"
+
+    fields = ("loja",)
+
+    autocomplete_fields = ("loja",)
+
+    extra = 1
+
+    max_num = 1
+
+
+admin.site.unregister(User)
+
+
+@admin.register(User)
+class UsuarioAdmin(UserAdmin):
+
+    inlines = [PerfilUsuarioInline]
+
+    list_display = UserAdmin.list_display + ("loja_do_usuario",)
+
+    list_select_related = ("perfil__loja",)
+
+    @admin.display(description="loja", ordering="perfil__loja__numero_loja")
+    def loja_do_usuario(self, usuario):
+        perfil = getattr(usuario, "perfil", None)
+        return perfil.loja if perfil and perfil.loja else "-"

@@ -32,6 +32,34 @@ class Loja(models.Model):
         return f"{self.numero_loja} - {self.nome_loja}"
 
 
+class PerfilUsuario(models.Model):
+    """Liga o usuário à loja dele: quem não é administrador só vê
+    e abre as solicitações e devoluções dessa loja."""
+
+    usuario = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="perfil",
+        verbose_name="usuário"
+    )
+
+    loja = models.ForeignKey(
+        Loja,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="usuarios",
+        verbose_name="loja"
+    )
+
+    class Meta:
+        verbose_name = "Perfil do usuário"
+        verbose_name_plural = "Perfis dos usuários"
+
+    def __str__(self):
+        return f"{self.usuario} - {self.loja or 'sem loja'}"
+
+
 class Produto(models.Model):
 
     sku = models.CharField(
