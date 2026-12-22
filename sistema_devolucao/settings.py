@@ -159,6 +159,9 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
+# Formulário vencido volta para a tela com aviso, sem a página "403".
+CSRF_FAILURE_VIEW = 'devolucoes.login.falha_csrf'
+
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'

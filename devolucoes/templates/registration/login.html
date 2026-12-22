@@ -54,7 +54,11 @@
                 Use seu usuário e senha do portal.
             </p>
 
-            {% if login_erro or form.errors %}
+            {% if login_aviso and not login_erro %}
+
+                <p class="login-aviso" role="status">{{ login_aviso }}</p>
+
+            {% elif login_erro or form.errors %}
 
                 <p
                     class="login-erro"

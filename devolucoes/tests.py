@@ -64,6 +64,21 @@ class LoginObrigatorioTests(TestCase):
         )
         self.assertEqual(self.client.get(url).status_code, 302)
 
+    def test_formulario_vencido_volta_com_aviso(self):
+        from django.test import Client
+        cliente = Client(enforce_csrf_checks=True)
+        resposta = cliente.post(reverse("login") + "?next=/", {
+            "username": "maria", "password": "x",
+            "csrfmiddlewaretoken": "vencido",
+        })
+        self.assertRedirects(
+            resposta, reverse("login") + "?next=/",
+            fetch_redirect_response=False,
+        )
+        tela = cliente.get(reverse("login") + "?next=/")
+        self.assertContains(tela, "A página estava desatualizada")
+        self.assertNotContains(tela, "Proibido")
+
     def test_senha_errada(self):
         resposta = self.client.post(reverse("login"), {
             "username": "maria", "password": "errada",

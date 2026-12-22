@@ -1483,3 +1483,9 @@ a.fluxo-card:hover .fluxo-numero{
     color:var(--preto);
     font-weight:500;
 }
+
+.login-aviso{
+    margin:0 0 16px;
+    color:var(--suave);
+    font-size:13px;
+}
