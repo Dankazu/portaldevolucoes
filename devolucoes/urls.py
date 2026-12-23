@@ -3,7 +3,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth.decorators import login_not_required
 
-from . import views, views_conferencia, views_convites, views_financeiro, views_privacidade, views_regras, views_senha
+from . import views, views_conferencia, views_convites, views_financeiro, views_privacidade, views_regras, views_senha, views_treinamento
 
 
 urlpatterns = [
@@ -12,6 +12,12 @@ urlpatterns = [
         "privacidade/",
         views_privacidade.aviso_de_privacidade,
         name="privacidade"
+    ),
+
+    path(
+        "treinamento/",
+        views_treinamento.treinamento,
+        name="treinamento"
     ),
 
     path(

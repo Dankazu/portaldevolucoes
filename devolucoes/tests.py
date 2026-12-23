@@ -2669,3 +2669,70 @@ class TrocaDeSenhaTests(TestCase):
         self.assertTrue(precisa_trocar(self.usuario))
         self.client.logout()
         self.assertRedirects(self.entrar("Outra-Provisoria-1"), reverse("trocar_senha"))
+
+
+class TreinamentoTests(TestCase):
+
+    def setUp(self):
+        from django.utils import timezone
+        self.loja = Loja.objects.create(numero_loja="3", nome_loja="Exemplo")
+        self.usuarios = {}
+        for nome, papel in (("loja", "LOJA"), ("operador", "OPERADOR"), ("conferente", "CONFERENTE")):
+            u = User.objects.create_user(nome, password="x", last_login=timezone.now())
+            PerfilUsuario.objects.create(
+                usuario=u, papel=papel, loja=self.loja if papel == "LOJA" else None
+            )
+            self.usuarios[nome] = u
+        self.usuarios["admin"] = User.objects.create_superuser("admin", password="x")
+
+    def telas(self, nome, tela=""):
+        import re
+        self.client.force_login(self.usuarios[nome])
+        resposta = self.client.get(reverse("treinamento") + (f"?tela={tela}" if tela else ""))
+        self.assertEqual(resposta.status_code, 200)
+        indice = resposta.content.decode().split('class="treino-indice"')[1].split("</nav>")[0]
+        return resposta, re.findall(r'\?tela=([a-z]+)', indice)
+
+    def test_exige_login(self):
+        resposta = self.client.get(reverse("treinamento"))
+        self.assertEqual(resposta.status_code, 302)
+
+    def test_cada_perfil_ve_so_as_suas_telas(self):
+        esperado = {
+            "loja": ["inicio", "solicitacao", "analise", "loja", "senha"],
+            "conferente": ["inicio", "solicitacao", "analise", "loja", "conferencia", "senha"],
+            "operador": ["inicio", "solicitacao", "analise", "loja", "xml", "divergencias", "conferencia", "financeiro", "senha"],
+            "admin": ["inicio", "solicitacao", "analise", "loja", "xml", "divergencias", "conferencia", "financeiro", "convite", "senha"],
+        }
+        for nome, telas in esperado.items():
+            with self.subTest(perfil=nome):
+                self.assertEqual(self.telas(nome)[1], telas)
+
+    def test_tela_de_outro_perfil_nao_abre(self):
+        resposta, _ = self.telas("loja", "financeiro")
+        self.assertContains(resposta, "<h2>Início</h2>", html=False)
+        self.assertNotContains(resposta, "Enviar ao financeiro")
+
+    def test_passos_mudam_com_o_perfil(self):
+        loja, _ = self.telas("loja", "analise")
+        self.assertNotContains(loja, "clique em Aprovar")
+        self.assertContains(loja, "Acompanhe o status")
+        operador, _ = self.telas("operador", "analise")
+        self.assertContains(operador, "clique em Aprovar")
+        conferente, _ = self.telas("conferente", "conferencia")
+        self.assertContains(conferente, "às cegas")
+        self.assertNotContains(conferente, "Ajuste forçado")
+        operador, _ = self.telas("operador", "conferencia")
+        self.assertContains(operador, "Ajuste forçado")
+        self.assertNotContains(operador, "Iniciar conferência")
+        financeiro, _ = self.telas("operador", "financeiro")
+        self.assertNotContains(financeiro, "Encontro de contas feito")
+        financeiro, _ = self.telas("admin", "financeiro")
+        self.assertContains(financeiro, "Encontro de contas feito")
+
+    def test_botao_abre_a_tela_e_menu_tem_treinamento(self):
+        resposta, _ = self.telas("loja", "solicitacao")
+        self.assertContains(resposta, f'href="{reverse("nova_solicitacao")}">Abrir Nova Solicitação')
+        self.assertContains(resposta, f'href="{reverse("treinamento")}"')
+        self.assertContains(resposta, "Exemplo ilustrativo, com dados fictícios")
+        self.assertContains(resposta, "Solicitações em Análise →")

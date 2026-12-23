@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Treinamento
+{% endblock %}
+
+{% block content %}
+
+<div class="treino">
+
+    <div class="page-title">
+
+        <h1>Treinamento</h1>
+
+        <p>Como usar cada tela, passo a passo. Aqui aparecem só as telas do seu perfil.</p>
+
+    </div>
+
+    <section class="card treino-caminho" aria-labelledby="treino-caminho-titulo">
+
+        <h2 id="treino-caminho-titulo">O caminho de uma devolução</h2>
+
+        <ol>
+            {% for icone, texto in caminho %}
+            <li>
+                <svg class="treino-caminho-icone" aria-hidden="true"><use href="#{{ icone }}"></use></svg>
+                <span>{{ texto }}</span>
+            </li>
+            {% endfor %}
+        </ol>
+
+    </section>
+
+    {% if ativo %}
+
+    <div class="treino-corpo">
+
+        <nav class="treino-indice" aria-label="Telas do treinamento">
+            {% for c in capitulos %}
+            <a
+                href="?tela={{ c.id }}"
+                {% if c.id == ativo.id %}aria-current="page"{% endif %}
+            >
+                <svg class="menu-icone" aria-hidden="true"><use href="#{{ c.icone }}"></use></svg>
+                <span>{{ c.titulo }}</span>
+            </a>
+            {% endfor %}
+        </nav>
+
+        <article class="card treino-capitulo">
+
+            <div class="treino-texto">
+
+                <p class="treino-contador">Tela {{ posicao }} de {{ capitulos|length }}</p>
+
+                <h2>{{ ativo.titulo }}</h2>
+
+                <p class="treino-historia">{{ ativo.historia }}</p>
+
+                <ol class="treino-passos">
+                    {% for passo in ativo.passos %}
+                    <li>{{ passo }}</li>
+                    {% endfor %}
+                </ol>
+
+                <div class="acoes">
+                    <a class="btn" href="{% url ativo.url %}">Abrir {{ ativo.titulo }}</a>
+                </div>
+
+            </div>
+
+            <figure class="treino-figura">
+
+                <div
+                    class="treino-tela"
+                    aria-hidden="true"
+                    style="--alvo-x: {{ ativo.demo.alvo.0 }}%; --alvo-y: {{ ativo.demo.alvo.1 }}%;"
+                >
+
+                    <div class="treino-barra"><i></i><i></i><i></i></div>
+
+                    <div class="treino-area">
+
+                        <div class="treino-menu">
+                            {% for c in capitulos %}
+                            <span{% if c.id == ativo.id %} class="ativo"{% endif %}></span>
+                            {% endfor %}
+                        </div>
+
+                        <div class="treino-conteudo">
+
+                            <div class="treino-topo">
+                                <strong>{{ ativo.demo.titulo }}</strong>
+                                {% if ativo.demo.botao %}<span class="treino-botao">{{ ativo.demo.botao }}</span>{% endif %}
+                            </div>
+
+                            {% if ativo.demo.chips %}
+                            <div class="treino-chips">
+                                {% for chip in ativo.demo.chips %}<span{% if forloop.first %} class="ativo"{% endif %}>{{ chip }}</span>{% endfor %}
+                            </div>
+                            {% endif %}
+
+                            <div class="treino-lista">
+                                {% for texto, tag, tom in ativo.demo.linhas %}
+                                <div class="{% if forloop.counter == 2 and not ativo.demo.botao %}treino-destaque{% endif %}">
+                                    <span>{{ texto }}</span>
+                                    {% if tag %}<em class="tom-{{ tom }}">{{ tag }}</em>{% endif %}
+                                </div>
+                                {% endfor %}
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <span class="treino-clique"></span>
+
+                    <svg class="treino-mao" viewBox="0 0 24 24">
+                        <path d="M10 9.5V4a2 2 0 0 0-4 0v10l-1.6-1.6a2 2 0 0 0-2.8 2.8l3.6 3.6C6.7 20.3 8.4 22 12 22h2a8 8 0 0 0 8-8v-3a2 2 0 0 0-4 0v-1a2 2 0 0 0-4 0V9a2 2 0 0 0-4 0Z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>
+                    </svg>
+
+                </div>
+
+                <figcaption>Exemplo ilustrativo, com dados fictícios.</figcaption>
+
+            </figure>
+
+        </article>
+
+    </div>
+
+    <nav class="treino-navegacao" aria-label="Passar de tela">
+        {% if anterior %}<a class="btn btn-secundario" href="?tela={{ anterior.id }}">← {{ anterior.titulo }}</a>{% else %}<span></span>{% endif %}
+        {% if proximo %}<a class="btn btn-secundario" href="?tela={{ proximo.id }}">{{ proximo.titulo }} →</a>{% endif %}
+    </nav>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,306 @@
+"""Conteúdo da aba Treinamento: uma história e o passo a passo de cada tela.
+
+Cada capítulo diz quem o vê (pela mesma regra de acesso das telas) e traz
+uma miniatura ilustrativa, com dados de exemplo, onde a mãozinha mostra
+onde clicar. Nenhum dado real aparece aqui.
+"""
+
+from .acesso import (
+    eh_administrador,
+    pode_conferir_fisico,
+    pode_decidir,
+    pode_tratar_xml,
+    pode_ver_conferencia,
+    pode_ver_financeiro,
+)
+
+
+def _todos(user):
+    return True
+
+
+def _passos_analise(user):
+    passos = [
+        "Abra Solicitações em Análise no menu: aparecem as solicitações finalizadas, 20 por página.",
+        "Clique no código da solicitação para ver os produtos, as quantidades e as fotos.",
+    ]
+    if pode_decidir(user):
+        passos += [
+            "Confira as fotos e clique em Aprovar. O portal gera a devolução sozinho (DEVLOG, DEVENX ou DEVLOT).",
+            "Se algo não estiver certo, escreva o motivo e clique em Reprovar. O motivo é obrigatório e a loja vê.",
+            "O portal guarda quem decidiu e quando.",
+        ]
+    else:
+        passos += [
+            "Acompanhe o status: em análise, aprovada ou reprovada. Se for reprovada, o motivo aparece na solicitação.",
+        ]
+    return passos
+
+
+def _passos_conferencia(user):
+    passos = []
+    if pode_conferir_fisico(user):
+        passos += [
+            "Abra Conferência no CD no menu e clique na devolução que chegou.",
+            "Clique em Iniciar conferência.",
+            "Bipe a etiqueta da caixa (3 letras e 7 números, ex.: CCG0000001): a caixa abre.",
+            "Bipe cada peça. Cada leitura soma uma peça, sem precisar apertar botão.",
+            "Terminou a caixa? Clique em Encerrar caixa e bipe a etiqueta da próxima.",
+            "Com todas as caixas encerradas, clique em Concluir conferência.",
+        ]
+    if pode_conferir_fisico(user) and not eh_administrador(user):
+        passos.append(
+            "A conferência é às cegas: você não vê a quantidade da nota. Bipe só o que está na caixa."
+        )
+    if pode_decidir(user):
+        passos += [
+            "Depois da conferência, veja o Físico × XML: falta, sobra, peça fora do XML ou EAN não cadastrado.",
+            "Se precisar corrigir uma quantidade, use o Ajuste forçado. Fica registrado quem ajustou, quando e de quanto para quanto.",
+        ]
+    return passos
+
+
+def _passos_financeiro(user):
+    passos = [
+        "Conferência sem divergência: a devolução já fica pronta para o financeiro.",
+        "Com divergência, a devolução pede uma decisão: clique em Seguir com os ajustes ou em Não seguir: direto ao financeiro (escreva o motivo).",
+        "Seguindo com os ajustes: se sobrou peça, a loja importa a nota complementar; se faltou, anexe a nota da BSG em Anexar nota da BSG.",
+        "Com tudo em ordem, clique em Enviar ao financeiro. O contas a receber recebe um e-mail com o resumo.",
+        "A decisão pode ser mudada até o envio. Depois de enviada, a devolução não volta atrás.",
+    ]
+    if eh_administrador(user):
+        passos.append(
+            "No Financeiro, o contas a receber clica em Encontro de contas feito (valor, data e observação são opcionais) e a devolução fica concluída."
+        )
+    return passos
+
+
+CAPITULOS = [
+    {
+        "id": "inicio",
+        "titulo": "Início",
+        "icone": "i-home",
+        "url": "home",
+        "quem": _todos,
+        "historia": "Primeiro acesso do dia. O Início mostra o caminho de uma devolução, da loja até o encontro de contas, e leva para cada etapa.",
+        "passos": lambda user: [
+            "Entre com seu usuário e senha. No primeiro acesso, o portal pede para você trocar a senha provisória.",
+            "No Início, clique numa etapa do Caminho de uma devolução para ir direto para ela.",
+            "O menu da esquerda mostra só as telas do seu perfil. No celular, ele abre pelo botão ☰.",
+            "Seu nome fica no canto de cima: ali estão Trocar senha, o Aviso de privacidade e Sair.",
+        ],
+        "demo": {
+            "titulo": "Portal de Devoluções",
+            "chips": ["Solicitação", "Análise", "Conferência", "Financeiro"],
+            "linhas": [("Nova Solicitação", "Etapa 1", "cinza"), ("Análise e aprovação", "Etapa 2", "azul"), ("Conferência no CD", "Etapa 6", "cinza")],
+            "botao": "",
+            "alvo": (24, 58),
+        },
+    },
+    {
+        "id": "solicitacao",
+        "titulo": "Nova Solicitação",
+        "icone": "i-nova",
+        "url": "nova_solicitacao",
+        "quem": _todos,
+        "historia": "Chegou na loja uma caixa de peças para devolver. Antes de mandar ao CD, a loja registra tudo no portal: o motivo, cada peça e as fotos.",
+        "passos": lambda user: [
+            "Clique em Nova Solicitação no menu.",
+            "Escolha a loja e o motivo (Logística, Enxoval ou Lote), escreva uma observação se precisar e clique em Criar Solicitação.",
+            "Na tela de leitura, bipe o EAN de cada peça. Registra sozinho ao completar o código, e cada leitura soma uma peça.",
+            "Na linha do produto, clique em Foto e anexe a imagem (até 4 MB; o portal reduz sozinho).",
+            "Logística e Lote precisam de foto de cada SKU. Sem foto, o portal não deixa finalizar.",
+            "Conferiu tudo? Clique em Finalizar Solicitação. Ela vai para a análise do escritório.",
+        ],
+        "demo": {
+            "titulo": "SOL-00012 · Leitura por EAN",
+            "chips": ["EAN", "Quantidade", "Foto"],
+            "linhas": [("7890000000017 · Brinco exemplo", "3 peças", "cinza"), ("7890000000024 · Colar exemplo", "Foto ok", "verde"), ("7890000000031 · Anel exemplo", "Sem foto", "ambar")],
+            "botao": "Finalizar Solicitação",
+            "alvo": (80, 22),
+        },
+    },
+    {
+        "id": "analise",
+        "titulo": "Solicitações em Análise",
+        "icone": "i-analise",
+        "url": "solicitacoes_em_analise",
+        "quem": _todos,
+        "historia": "A solicitação foi finalizada. Agora o escritório confere as fotos e decide se a devolução segue.",
+        "passos": _passos_analise,
+        "demo": {
+            "titulo": "Solicitações em Análise",
+            "chips": ["20 por página"],
+            "linhas": [("SOL-00012 · Loja Exemplo", "Em análise", "azul"), ("SOL-00011 · Loja Exemplo", "Aprovada", "verde"), ("SOL-00010 · Loja Exemplo", "Reprovada", "ambar")],
+            "botao": "Aprovar",
+            "alvo": (82, 22),
+        },
+    },
+    {
+        "id": "loja",
+        "titulo": "Minha loja",
+        "icone": "i-devolucao",
+        "url": "minha_loja",
+        "quem": _todos,
+        "historia": "A loja quer saber em que pé está cada devolução. Aqui ficam todas as solicitações e devoluções, com o status de cada uma.",
+        "passos": lambda user: [
+            "Clique em Minha loja no menu (para o escritório e o CD, aparece Todas as lojas).",
+            "Em Solicitações, veja o que foi aberto e o status de cada uma.",
+            "Em Devoluções, clique no código para abrir a devolução com os itens, o XML, a conferência e o financeiro.",
+            "Usuário de loja vê só a própria loja.",
+        ],
+        "demo": {
+            "titulo": "Minha loja",
+            "chips": ["Solicitações", "Devoluções"],
+            "linhas": [("DEVLOG-0007 · Loja Exemplo", "Na conferência", "azul"), ("DEVENX-0005 · Loja Exemplo", "No financeiro", "cinza"), ("DEVLOT-0002 · Loja Exemplo", "Concluída", "verde")],
+            "botao": "",
+            "alvo": (30, 58),
+        },
+    },
+    {
+        "id": "xml",
+        "titulo": "Devolução e XML",
+        "icone": "i-importar",
+        "url": "minha_loja",
+        "quem": pode_tratar_xml,
+        "historia": "A solicitação foi aprovada e virou devolução. Chegou a nota fiscal: é hora de ligar o XML à devolução e ver se bate com o que foi pedido.",
+        "passos": lambda user: [
+            "Abra a devolução (por Todas as lojas ou pelo código).",
+            "Clique em Importar XML e envie o arquivo da nota. Pode ser mais de uma nota.",
+            "Clique em Validar XML: o portal compara a nota com os produtos aprovados.",
+            "Em Solicitado × fiscal × físico, veja lado a lado o que foi pedido, o que está na nota e o que o CD recebeu.",
+            "Se a loja devolveu a mais do que faturou, importe a nota complementar em Importar XML → Nota complementar.",
+            "Tudo o que é importado fica no Histórico do XML.",
+        ],
+        "demo": {
+            "titulo": "DEVLOG-0007",
+            "chips": ["Itens", "XMLs importados", "Validação"],
+            "linhas": [("Nota 000123 · 3 itens", "Importada", "verde"), ("SKU 00001 · 3 solicitado / 3 nota", "OK", "verde"), ("SKU 00002 · 2 solicitado / 1 nota", "Divergente", "ambar")],
+            "botao": "Validar XML",
+            "alvo": (82, 22),
+        },
+    },
+    {
+        "id": "divergencias",
+        "titulo": "Divergências",
+        "icone": "i-divergencia",
+        "url": "analisar_divergencias",
+        "quem": pode_tratar_xml,
+        "historia": "A nota não bateu com o pedido. Antes da conferência, o escritório olha cada diferença e registra a análise.",
+        "passos": lambda user: [
+            "Clique em Divergências no menu para ver as devoluções com diferença.",
+            "Abra a devolução: cada linha mostra o SKU, o solicitado e o que veio na nota.",
+            "Clique em Gravar análise do XML para registrar o resultado da comparação.",
+            "Ver devolução leva direto para a devolução. Depois que o CD conferir, aparece também Ver conferência.",
+        ],
+        "demo": {
+            "titulo": "Divergências",
+            "chips": ["Por SKU"],
+            "linhas": [("SKU 00002 · Colar exemplo", "Falta 1", "ambar"), ("SKU 00005 · Pulseira exemplo", "Fora do XML", "ambar"), ("SKU 00001 · Brinco exemplo", "OK", "verde")],
+            "botao": "Gravar análise do XML",
+            "alvo": (78, 22),
+        },
+    },
+    {
+        "id": "conferencia",
+        "titulo": "Conferência no CD",
+        "icone": "i-aprovacao",
+        "url": "lista_conferencia",
+        "quem": pode_ver_conferencia,
+        "historia": "As caixas da loja chegaram ao CD. O conferente abre caixa por caixa e bipa cada peça: é isso que mostra o que realmente voltou.",
+        "passos": _passos_conferencia,
+        "demo": {
+            "titulo": "Conferência · DEVLOG-0007",
+            "chips": ["Caixa CCG0000001", "Bipar"],
+            "linhas": [("7890000000017", "+1 peça", "verde"), ("7890000000024", "+1 peça", "verde"), ("Caixa aberta · 2 peças", "", "cinza")],
+            "botao": "Encerrar caixa",
+            "alvo": (80, 22),
+        },
+    },
+    {
+        "id": "financeiro",
+        "titulo": "Financeiro",
+        "icone": "i-analise",
+        "url": "fila_financeiro",
+        "quem": pode_ver_financeiro,
+        "historia": "A conferência terminou. Se faltou ou sobrou peça, alguém decide se segue com as notas; depois, a devolução vai ao financeiro para o encontro de contas.",
+        "passos": _passos_financeiro,
+        "demo": {
+            "titulo": "Financeiro",
+            "chips": ["Pronta", "No financeiro", "Concluída"],
+            "linhas": [("DEVLOG-0007 · Loja Exemplo", "Aguardando decisão", "ambar"), ("DEVENX-0005 · Loja Exemplo", "Pronta", "azul"), ("DEVLOT-0002 · Loja Exemplo", "Concluída", "verde")],
+            "botao": "Enviar ao financeiro",
+            "alvo": (80, 22),
+        },
+    },
+    {
+        "id": "convite",
+        "titulo": "Convidar usuário",
+        "icone": "i-convite",
+        "url": "convidar_usuario",
+        "quem": eh_administrador,
+        "historia": "Uma loja nova vai usar o portal. Em vez de inventar e repassar uma senha, o administrador manda um convite e a própria pessoa cria a senha.",
+        "passos": lambda user: [
+            "Clique em Convidar usuário no menu (grupo Usuários).",
+            "Preencha nome completo, e-mail, usuário de login, perfil e, no perfil Loja, a loja.",
+            "Clique em Enviar convite. A pessoa recebe um e-mail com o link para criar a senha.",
+            "O link vale 3 dias e só funciona uma vez. Perdeu o e-mail? Use Reenviar convite na lista da mesma tela.",
+            "Usuário cadastrado pela Administração com senha provisória troca a senha no primeiro login.",
+        ],
+        "demo": {
+            "titulo": "Convidar usuário",
+            "chips": ["Nome", "E-mail", "Perfil", "Loja"],
+            "linhas": [("Maria Exemplo · maria@exemplo.com", "Loja", "cinza"), ("Convites sem senha criada", "1", "ambar"), ("joao.exemplo", "Reenviar convite", "azul")],
+            "botao": "Enviar convite",
+            "alvo": (80, 22),
+        },
+    },
+    {
+        "id": "senha",
+        "titulo": "Trocar senha",
+        "icone": "i-admin",
+        "url": "trocar_senha",
+        "quem": _todos,
+        "historia": "Recebeu uma senha provisória ou quer uma senha nova? A troca é rápida e a senha passa a ser só sua.",
+        "passos": lambda user: [
+            "Clique no seu nome, no canto de cima, e depois em Trocar senha.",
+            "Digite a senha atual e a nova duas vezes. A nova precisa ser diferente da atual, ter pelo menos 8 caracteres e não ser só números.",
+            "Clique em Trocar senha.",
+            "No primeiro acesso com senha provisória, o portal abre esta tela sozinho e só libera o resto depois da troca.",
+            "Errou a senha 5 vezes em 15 minutos? O login fica bloqueado por 15 minutos.",
+        ],
+        "demo": {
+            "titulo": "Trocar senha",
+            "chips": ["Senha atual", "Nova senha"],
+            "linhas": [("Senha atual", "••••••••", "cinza"), ("Nova senha", "••••••••••", "cinza"), ("Repita a nova senha", "••••••••••", "cinza")],
+            "botao": "Trocar senha",
+            "alvo": (82, 22),
+        },
+    },
+]
+
+
+CAMINHO = [
+    ("i-nova", "A loja abre a solicitação, bipa as peças e anexa as fotos."),
+    ("i-analise", "O escritório analisa e aprova: a devolução é gerada."),
+    ("i-importar", "O XML da nota é importado e comparado com o pedido."),
+    ("i-aprovacao", "O CD confere as caixas peça por peça."),
+    ("i-divergencia", "Faltou ou sobrou? Decide-se sobre as notas de ajuste."),
+    ("i-analise", "O financeiro faz o encontro de contas e a devolução é concluída."),
+]
+
+
+def capitulos_do_usuario(user):
+    """Só os capítulos das telas que o usuário acessa, já com os passos dele."""
+
+    lista = []
+
+    for capitulo in CAPITULOS:
+        if not capitulo["quem"](user):
+            continue
+        passos = capitulo["passos"](user)
+        if not passos:
+            continue
+        lista.append({**capitulo, "passos": passos})
+
+    return lista
