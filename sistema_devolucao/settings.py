@@ -37,10 +37,15 @@ if load_dotenv is not None:
 ON_VERCEL = os.environ.get('VERCEL') == '1'
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get(
-    'DJANGO_SECRET_KEY',
-    'django-insecure-local-dev-change-me-in-production',
-)
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip()
+
+if not SECRET_KEY:
+    if ON_VERCEL:
+        # Em produção a chave vem só da Vercel (Sensitive). Sem ela, não sobe:
+        # a chave de exemplo está no código público.
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured('Defina DJANGO_SECRET_KEY nas variáveis de ambiente da Vercel.')
+    SECRET_KEY = 'django-insecure-local-dev-change-me-in-production'
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Na Vercel o padrao e False, para nao expor detalhes internos.

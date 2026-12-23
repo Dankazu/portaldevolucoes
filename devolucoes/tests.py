@@ -2398,3 +2398,30 @@ class AvisoDePrivacidadeTests(TestCase):
         self.client.force_login(admin)
         self.assertContains(self.client.get("/"), f'href="{url}"')
         self.assertContains(self.client.get(reverse("admin:auth_user_add")), 'href="/privacidade/"')
+
+
+class ProtecaoDasTabelasTests(TestCase):
+
+    def test_todas_as_tabelas_com_rls_no_postgres(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Só no Postgres.")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace "
+                "where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity"
+            )
+            self.assertEqual(cursor.fetchall(), [])
+        # O dono das tabelas (o portal) continua lendo e gravando normalmente.
+        Loja.objects.create(numero_loja="99", nome_loja="Teste RLS")
+        self.assertTrue(Loja.objects.filter(numero_loja="99").exists())
+
+    def test_sem_postgres_nao_faz_nada(self):
+        from .seguranca_banco import proteger_tabelas
+
+        class Falsa:
+            vendor = "sqlite"
+
+            def cursor(self):
+                raise AssertionError("não deveria abrir cursor")
+
+        proteger_tabelas(Falsa())
