@@ -192,6 +192,11 @@ def importar_xmls(devolucao, arquivos, usuario, modo=None, justificativa=""):
 
         devolucao = Devolucao.objects.select_for_update().get(id=devolucao.id)
 
+        if devolucao.encerrada:
+            raise XMLInvalido(
+                "Esta devolução já foi enviada ao financeiro: o XML não muda mais."
+            )
+
         atuais = ItemXMLOrigem.objects.filter(devolucao=devolucao)
 
         if not atuais.exists():

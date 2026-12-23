@@ -43,6 +43,7 @@
             <span class="menu-texto">Início</span>
         </a>
 
+        {% if pode_abrir_solicitacao %}
         <a
             href="/solicitacoes/nova/"
             class="menu-item"
@@ -51,6 +52,7 @@
             <svg class="menu-icone" aria-hidden="true"><use href="#i-nova"></use></svg>
             <span class="menu-texto">Nova Solicitação</span>
         </a>
+        {% endif %}
 
         <a
             href="/solicitacoes/analise/"

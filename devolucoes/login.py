@@ -1,3 +1,4 @@
+from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -96,4 +97,24 @@ def falha_csrf(request, reason=""):
     else:
         messages.warning(request, aviso)
 
+    return redirect(destino)
+
+
+@login_not_required
+def login_da_administracao(request):
+    """/admin/login/: o admin manda para cá quem não pode entrar nele.
+
+    Quem não entrou vai para a tela de login do portal. Quem já entrou e não
+    é da equipe (Loja, Operador, Conferente) voltava ao /admin/ e o admin o
+    mandava de novo para cá, em loop: agora vai para o início, com um aviso.
+    """
+    from django.contrib import messages
+
+    if request.user.is_authenticated:
+        messages.info(request, "A Administração é só para o administrador do portal.")
+        return redirect('home')
+
+    destino = reverse('login')
+    if request.META.get('QUERY_STRING'):
+        destino += '?' + request.META['QUERY_STRING']
     return redirect(destino)

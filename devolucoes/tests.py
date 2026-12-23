@@ -1282,7 +1282,8 @@ class ConferenciaFisicaTests(ConferenciaBase):
         tela = self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
         self.assertContains(tela, "Conferir no CD", count=1)
         html = tela.content.decode()
-        self.assertGreater(html.index("Conferir no CD"), html.index("XMLs Importados"))
+        # O Conferente vê só que a nota chegou (quadro Nota fiscal).
+        self.assertGreater(html.index("Conferir no CD"), html.index("Nota fiscal (XML)"))
 
 
 @override_settings(STORAGES=STORAGES_TESTE)
@@ -2701,8 +2702,9 @@ class TreinamentoTests(TestCase):
     def test_cada_perfil_ve_so_as_suas_telas(self):
         esperado = {
             "loja": ["inicio", "solicitacao", "analise", "loja", "xml_loja", "senha"],
-            "conferente": ["inicio", "solicitacao", "analise", "loja", "conferencia", "senha"],
-            "operador": ["inicio", "solicitacao", "analise", "loja", "xml", "divergencias", "conferencia", "financeiro", "senha"],
+            # Operador e Conferente não abrem solicitação.
+            "conferente": ["inicio", "analise", "loja", "conferencia", "senha"],
+            "operador": ["inicio", "analise", "loja", "xml", "divergencias", "conferencia", "financeiro", "senha"],
             "admin": ["inicio", "solicitacao", "analise", "loja", "xml", "divergencias", "conferencia", "financeiro", "convite", "senha"],
         }
         for nome, telas in esperado.items():
@@ -2730,6 +2732,17 @@ class TreinamentoTests(TestCase):
         self.assertNotContains(financeiro, "Encontro de contas feito")
         financeiro, _ = self.telas("admin", "financeiro")
         self.assertContains(financeiro, "Encontro de contas feito")
+
+    def test_treinamento_explica_as_correcoes_de_dezembro(self):
+        conferente, _ = self.telas("conferente", "conferencia")
+        self.assertContains(conferente, "só como Conferida")
+        loja, _ = self.telas("loja", "xml_loja")
+        self.assertContains(loja, "XML recebido")
+        self.assertNotContains(loja, "Itens XML registrados")
+        operador, _ = self.telas("operador", "xml")
+        self.assertContains(operador, "o XML não muda mais")
+        operador, _ = self.telas("operador", "solicitacao")
+        self.assertNotContains(operador, "Abrir Nova Solicitação")
 
     def test_botao_abre_a_tela_e_menu_tem_treinamento(self):
         resposta, _ = self.telas("loja", "solicitacao")
@@ -2828,3 +2841,216 @@ class XMLPelaLojaTests(TestCase):
             self.client.get(reverse("importar_xml_devolucao", args=[self.devolucao.id])),
             reverse("home"), fetch_redirect_response=False,
         )
+
+
+class PlanilhaDeProdutosTests(TestCase):
+    """Planilha de produtos: EAN como texto, sem ".0" e sem perder zero."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("chefe", password="x")
+        self.client.force_login(self.admin)
+
+    def enviar(self, linhas, cabecalho=("SKU", "EAN", "FAMILIA")):
+        from openpyxl import Workbook
+
+        livro = Workbook()
+        livro.active.append(list(cabecalho))
+        for linha in linhas:
+            livro.active.append(list(linha))
+        conteudo = io.BytesIO()
+        livro.save(conteudo)
+        return self.client.post(reverse("importar_produtos"), {
+            "arquivo": SimpleUploadedFile("p.xlsx", conteudo.getvalue())
+        }, follow=True)
+
+    def test_linha_sem_ean_nao_estraga_os_outros_e_zero_fica(self):
+        resposta = self.enviar([
+            ("84263701", 7891234567890, "Acessórios"),   # número no Excel
+            ("84263702", None, "Acessórios"),            # sem EAN
+            ("084263703", "0789123456789", "Calçados"),  # texto com zero
+        ])
+        eans = dict(Produto.objects.values_list("sku", "ean"))
+        self.assertEqual(eans, {
+            "84263701": "7891234567890",
+            "84263702": "",
+            "084263703": "0789123456789",
+        })
+        self.assertContains(resposta, "Sem EAN: 1")
+
+    def test_reimportar_corrige_ean_estragado(self):
+        Produto.objects.create(sku="1", ean="7891234567890.0", familia="X")
+        self.enviar([("1", "7891234567890", "X")])
+        self.assertEqual(Produto.objects.get(sku="1").ean, "7891234567890")
+
+    def test_arquivo_que_nao_e_excel_avisa_sem_erro(self):
+        resposta = self.client.post(reverse("importar_produtos"), {
+            "arquivo": SimpleUploadedFile("p.xlsx", b"isto nao e uma planilha")
+        })
+        self.assertEqual(resposta.status_code, 200)
+        self.assertContains(resposta, "não é uma planilha Excel")
+        self.assertFalse(Produto.objects.exists())
+
+    def test_planilha_sem_as_colunas_avisa(self):
+        resposta = self.enviar([("1", "2")], cabecalho=("SKU", "CODIGO"))
+        self.assertContains(resposta, "Faltando: EAN, FAMILIA")
+        self.assertFalse(Produto.objects.exists())
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class SoOEscritorioVeOXMLTests(ConferenciaBase):
+    """Loja e Conferente não veem SKUs, quantidades, histórico nem o
+    resultado da validação do XML; a loja continua com os botões de envio."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.operador)
+        # follow: a mensagem da validação fica com o Operador.
+        self.client.post(reverse("validar_xml_devolucao", args=[self.devolucao.id]), follow=True)
+        self.loja_usuario = self.comum
+
+    def tela(self, usuario):
+        self.client.force_login(usuario)
+        return self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
+
+    def test_operador_ve_tudo(self):
+        tela = self.tela(self.operador)
+        for texto in ("Itens XML registrados", "Histórico do XML", "Resultado da Validação", "Importar XML"):
+            self.assertContains(tela, texto)
+
+    def test_loja_ve_so_que_a_nota_chegou(self):
+        tela = self.tela(self.loja_usuario)
+        for texto in ("Itens XML registrados", "Histórico do XML", "Resultado da Validação",
+                      "Qtd. XML", "Divergente", "Aprovado"):
+            self.assertNotContains(tela, texto)
+        self.assertContains(tela, "XML recebido")
+        self.assertContains(tela, "NF 90")
+
+    def test_loja_mantem_o_botao_da_nota_complementar(self):
+        Devolucao.objects.filter(id=self.devolucao.id).update(status="AG_NOTA_COMPLEMENTAR")
+        tela = self.tela(self.loja_usuario)
+        self.assertContains(tela, "Enviar nota complementar")
+        self.assertNotContains(tela, "Resultado da Validação")
+
+    def test_conferente_nao_ve_o_xml(self):
+        tela = self.tela(self.conferente)
+        for texto in ("Itens XML registrados", "Histórico do XML", "Resultado da Validação"):
+            self.assertNotContains(tela, texto)
+        self.assertContains(tela, "Conferir no CD")
+
+    def test_conferente_nao_ve_aguardando_decisao_na_lista(self):
+        Devolucao.objects.filter(id=self.devolucao.id).update(status="AG_DECISAO_AJUSTE")
+        self.client.force_login(self.conferente)
+        for nome in ("minha_loja", "lista_conferencia"):
+            tela = self.client.get(reverse(nome))
+            self.assertNotContains(tela, "Aguardando decisão dos ajustes")
+            self.assertContains(tela, "Conferida")
+        tela = self.tela(self.conferente)
+        self.assertNotContains(tela, "Aguardando decisão dos ajustes")
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class DevolucaoEncerradaTests(ConferenciaBase):
+    """Enviada ao financeiro ou concluída: nem XML nem quantidade mudam."""
+
+    def concluida(self):
+        conferencia = self.iniciar()
+        self.bipar_cd("7799247047281", 2)
+        self.bipar_cd("7799247047282", 2)
+        self.client.post(self.url("concluir_conferencia"))
+        Devolucao.objects.filter(id=self.devolucao.id).update(status="CONCLUIDA")
+        self.client.force_login(self.operador)
+        return conferencia
+
+    def test_nao_ajusta_quantidade(self):
+        conferencia = self.concluida()
+        caixa = conferencia.volumes.first()
+        tela = self.client.get(self.url("conferencia"))
+        self.assertNotContains(tela, "Ajuste forçado de quantidade")
+        resposta = self.client.post(self.url("ajustar_conferencia"), {
+            "caixa": caixa.id, "ean": "7799247047281", "quantidade": 5, "motivo": "x",
+        }, follow=True)
+        self.assertContains(resposta, "não muda mais")
+        self.assertEqual(conferencia.ajustes.count(), 0)
+        self.assertEqual(
+            conferencia.itens.get(ean="7799247047281").quantidade_recebida, 2
+        )
+
+    def test_nao_substitui_xml(self):
+        self.concluida()
+        tela = self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
+        self.assertNotContains(tela, reverse("importar_xml_devolucao", args=[self.devolucao.id]))
+        antes = ImportacaoXML.objects.filter(devolucao=self.devolucao).count()
+        resposta = self.importar(
+            self.devolucao, nota([("84263701", 9)], "91"),
+            modo="SUBSTITUICAO", justificativa="troca",
+        )
+        self.assertContains(resposta, "não muda mais")
+        self.assertEqual(ImportacaoXML.objects.filter(devolucao=self.devolucao).count(), antes)
+        # Nem pela tela geral de importação.
+        resposta = self.client.post(reverse("importar_xml"), {
+            "devolucao": self.devolucao.id, "arquivos_xml": nota([("84263701", 9)], "92"),
+            "modo": "SUBSTITUICAO", "justificativa": "troca",
+        })
+        self.assertEqual(ImportacaoXML.objects.filter(devolucao=self.devolucao).count(), antes)
+
+
+class AdminSemLoopTests(TestCase):
+
+    def setUp(self):
+        self.loja = Loja.objects.create(numero_loja="1", nome_loja="Loja 1")
+
+    def test_quem_nao_e_da_equipe_volta_ao_inicio(self):
+        for papel in ("LOJA", "OPERADOR", "CONFERENTE"):
+            usuario = User.objects.create_user(f"u-{papel}", password="x")
+            PerfilUsuario.objects.create(
+                usuario=usuario, papel=papel, loja=self.loja if papel == "LOJA" else None
+            )
+            self.client.force_login(usuario)
+            resposta = self.client.get("/admin/", follow=True)
+            self.assertEqual(resposta.redirect_chain[-1][0], reverse("home"))
+            self.assertLess(len(resposta.redirect_chain), 4)
+            self.assertContains(resposta, "A Administração é só para o administrador")
+
+    def test_quem_nao_entrou_vai_para_o_login(self):
+        resposta = self.client.get("/admin/", follow=True)
+        self.assertEqual(resposta.redirect_chain[-1][0], reverse("login") + "?next=%2Fadmin%2F")
+
+    def test_administrador_entra(self):
+        self.client.force_login(User.objects.create_superuser("chefe", password="x"))
+        self.assertEqual(self.client.get("/admin/").status_code, 200)
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class SoALojaAbreSolicitacaoTests(FluxoBase):
+
+    def setUp(self):
+        super().setUp()
+        self.operador = User.objects.create_user("oper", password="x")
+        self.conferente = User.objects.create_user("conf", password="x")
+        PerfilUsuario.objects.create(usuario=self.operador, papel="OPERADOR")
+        PerfilUsuario.objects.create(usuario=self.conferente, papel="CONFERENTE")
+
+    def test_operador_e_conferente_nao_abrem(self):
+        aberta = self.abrir()
+        for usuario in (self.operador, self.conferente):
+            self.client.force_login(usuario)
+            self.assertNotContains(self.client.get(reverse("home")), 'href="/solicitacoes/nova/"')
+            resposta = self.client.get(reverse("nova_solicitacao"), follow=True)
+            self.assertRedirects(resposta, reverse("home"))
+            self.assertContains(resposta, "Somente a loja abre e preenche a solicitação")
+            self.client.post(reverse("nova_solicitacao"), {
+                "loja": self.loja.id, "motivo": "ENXOVAL", "observacao": "",
+            })
+            self.bipar(aberta, 1)
+            self.acao("finalizar_solicitacao", aberta)
+        self.assertEqual(SolicitacaoDevolucao.objects.count(), 1)
+        self.assertFalse(aberta.itemsolicitacao_set.exists())
+        self.assertEqual(aberta.status, "ABERTA")
+
+    def test_loja_abre(self):
+        self.client.force_login(self.comum)
+        self.assertContains(self.client.get(reverse("home")), 'href="/solicitacoes/nova/"')
+        self.client.post(reverse("nova_solicitacao"), {
+            "loja": self.loja.id, "motivo": "ENXOVAL", "observacao": "",
+        })
+        self.assertEqual(SolicitacaoDevolucao.objects.count(), 1)

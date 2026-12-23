@@ -37,6 +37,7 @@ from .acesso import (
     devolucoes_visiveis,
     loja_do_usuario,
     lojas_visiveis,
+    pode_abrir_solicitacao,
     pode_decidir,
     pode_tratar_xml,
     sem_loja,
@@ -46,6 +47,7 @@ from .acesso import (
 )
 
 from .services.importar_produtos import (
+    PlanilhaInvalida,
     importar_produtos
 )
 
@@ -95,6 +97,26 @@ def somente_quem_decide(view):
             messages.error(
                 request,
                 "Somente o Operador ou o administrador aprova e reprova."
+            )
+
+            return redirect("home")
+
+        return view(request, *args, **kwargs)
+
+    return verificar
+
+
+def somente_quem_abre_solicitacao(view):
+    """Abrir e preencher solicitação: a loja e o administrador."""
+
+    @wraps(view)
+    def verificar(request, *args, **kwargs):
+
+        if not pode_abrir_solicitacao(request.user):
+
+            messages.error(
+                request,
+                "Somente a loja abre e preenche a solicitação."
             )
 
             return redirect("home")
@@ -477,24 +499,29 @@ def importar_produtos_view(request):
 
         if form.is_valid():
 
-            resultado = importar_produtos(
-                request.FILES["arquivo"]
-            )
-
-            messages.success(
-
-                request,
-
-                (
-                    f"Inseridos: "
-                    f"{resultado['inseridos']} | "
-                    f"Atualizados: "
-                    f"{resultado['atualizados']} | "
-                    f"Erros: "
-                    f"{resultado['erros']}"
+            try:
+                resultado = importar_produtos(
+                    request.FILES["arquivo"]
                 )
+            except PlanilhaInvalida as erro:
+                form.add_error("arquivo", str(erro))
+            else:
+                messages.success(
 
-            )
+                    request,
+
+                    (
+                        f"Inseridos: "
+                        f"{resultado['inseridos']} | "
+                        f"Atualizados: "
+                        f"{resultado['atualizados']} | "
+                        f"Erros: "
+                        f"{resultado['erros']} | "
+                        f"Sem EAN: "
+                        f"{resultado['sem_ean']}"
+                    )
+
+                )
 
     else:
 
@@ -513,6 +540,7 @@ def importar_produtos_view(request):
 
     )
 
+@somente_quem_abre_solicitacao
 def nova_solicitacao(request):
 
     if request.method == "POST":
@@ -590,6 +618,7 @@ def nova_solicitacao(request):
 
     )
 
+@somente_quem_abre_solicitacao
 def adicionar_item_solicitacao(
     request,
     solicitacao_id
@@ -722,6 +751,7 @@ def adicionar_item_solicitacao(
     )
 
 @require_POST
+@somente_quem_abre_solicitacao
 @transaction.atomic
 def remover_item_solicitacao(
     request,
@@ -762,6 +792,7 @@ def remover_item_solicitacao(
 
 
 @require_POST
+@somente_quem_abre_solicitacao
 @transaction.atomic
 def finalizar_solicitacao(
     request,
@@ -1079,6 +1110,7 @@ def visualizar_solicitacao(
         }
     )
 
+@somente_quem_abre_solicitacao
 def upload_foto_item(
     request,
     item_id
@@ -1171,6 +1203,12 @@ def visualizar_devolucao(
             "devolucao": devolucao,
             "itens": itens,
             "xmls": xmls,
+            # Loja e Conferente veem só quais notas chegaram: SKUs,
+            # quantidades e o resultado da validação ficam com o escritório.
+            "notas_recebidas": list(
+                xmls.order_by("numero_nf", "arquivo_xml")
+                .values("numero_nf", "arquivo_xml").distinct()
+            ),
             "xml_da_loja": xml_que_a_loja_pode_enviar(request.user, devolucao),
             "importacoes_xml": (
                 devolucao.importacoes_xml
@@ -1248,6 +1286,15 @@ def importar_xml_devolucao(
         devolucoes_visiveis(request.user),
         id=devolucao_id
     )
+
+    if devolucao.encerrada:
+
+        messages.error(
+            request,
+            "Esta devolução já foi enviada ao financeiro: o XML não muda mais."
+        )
+
+        return redirect("visualizar_devolucao", devolucao_id=devolucao.id)
 
     xmls_atuais = list(
         ItemXMLOrigem.objects.filter(devolucao=devolucao)

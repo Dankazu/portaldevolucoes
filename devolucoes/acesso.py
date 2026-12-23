@@ -57,6 +57,13 @@ def pode_decidir(user):
     return papel_do_usuario(user) in (ADMINISTRADOR, PerfilUsuario.OPERADOR)
 
 
+def pode_abrir_solicitacao(user):
+    """Abrir e preencher solicitação (itens, fotos, enviar): a loja e o
+    administrador. Operador e Conferente não abrem solicitação."""
+
+    return papel_do_usuario(user) in (ADMINISTRADOR, PerfilUsuario.LOJA)
+
+
 def pode_tratar_xml(user):
     """Importar e validar XML e analisar divergências."""
 
@@ -153,6 +160,7 @@ def contexto_acesso(request):
     return {
         "papel_usuario": papel_do_usuario(user),
         "pode_decidir": pode_decidir(user),
+        "pode_abrir_solicitacao": pode_abrir_solicitacao(user),
         "pode_tratar_xml": pode_tratar_xml(user),
         "pode_conferir_fisico": pode_conferir_fisico(user),
         "pode_ajustar_conferencia": pode_ajustar_conferencia(user),

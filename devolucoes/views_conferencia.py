@@ -147,7 +147,11 @@ def _tela_conferencia(request, devolucao, conferencia, so_a_caixa=False):
         "cego": cego,
         "so_a_caixa": so_a_caixa,
         "pode_bipar": em_andamento and pode_conferir_fisico(request.user),
-        "pode_ajustar": conferencia is not None and pode_ajustar_conferencia(request.user),
+        "pode_ajustar": (
+            conferencia is not None
+            and not devolucao.encerrada
+            and pode_ajustar_conferencia(request.user)
+        ),
         "quantidade_maxima_ajuste": QUANTIDADE_MAXIMA_AJUSTE,
     }
 

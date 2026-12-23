@@ -28,12 +28,12 @@ TODOMODA | Portal de Devoluções
     <ol class="fluxo-etapas">
 
         <li class="fluxo-etapa">
-            <a class="fluxo-card" href="/solicitacoes/nova/">
+            {% if pode_abrir_solicitacao %}<a class="fluxo-card" href="/solicitacoes/nova/">{% else %}<div class="fluxo-card">{% endif %}
                 <span class="fluxo-numero">1</span>
                 <span class="fluxo-quem">Loja</span>
                 <h3>Nova Solicitação</h3>
                 <p>Registrar devolução pelo portal, bipar os EANs e anexar as fotos.</p>
-            </a>
+            {% if pode_abrir_solicitacao %}</a>{% else %}</div>{% endif %}
         </li>
 
         <li class="fluxo-etapa">

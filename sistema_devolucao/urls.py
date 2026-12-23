@@ -1,15 +1,15 @@
 from django.contrib import admin
 from django.contrib.auth.views import LogoutView
 from django.urls import path, include
-from django.views.generic import RedirectView
 
-from devolucoes.login import EntrarView
+from devolucoes.login import EntrarView, login_da_administracao
 
 urlpatterns = [
-    # O login do admin usa a mesma tela de login do portal.
+    # O login do admin usa a mesma tela de login do portal (e quem já entrou
+    # sem ser da equipe volta ao início, sem loop).
     path(
         'admin/login/',
-        RedirectView.as_view(pattern_name='login', query_string=True)
+        login_da_administracao
     ),
 
     path('admin/', admin.site.urls),

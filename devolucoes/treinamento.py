@@ -9,6 +9,7 @@ from .acesso import (
     PerfilUsuario,
     eh_administrador,
     papel_do_usuario,
+    pode_abrir_solicitacao,
     pode_conferir_fisico,
     pode_decidir,
     pode_tratar_xml,
@@ -43,6 +44,20 @@ def _passos_analise(user):
     return passos
 
 
+def _passos_minha_loja(user):
+    passos = [
+        "Clique em Minha loja no menu (para o escritório e o CD, aparece Todas as lojas).",
+        "Em Solicitações, veja o que foi aberto e o status de cada uma.",
+    ]
+    if pode_tratar_xml(user):
+        passos.append("Em Devoluções, clique no código para abrir a devolução com os itens, o XML, a validação, a conferência e o financeiro.")
+    else:
+        passos.append("Em Devoluções, clique no código para abrir a devolução com os itens, se a nota já chegou e a conferência.")
+    if _loja(user):
+        passos.append("Usuário de loja vê só a própria loja.")
+    return passos
+
+
 def _passos_conferencia(user):
     passos = []
     if pode_conferir_fisico(user):
@@ -56,12 +71,16 @@ def _passos_conferencia(user):
         ]
     if pode_conferir_fisico(user) and not eh_administrador(user):
         passos.append(
-            "A conferência é às cegas: você não vê a quantidade da nota. Bipe só o que está na caixa."
+            "A conferência é às cegas: você não vê a nota, as quantidades nem se faltou ou sobrou. Bipe só o que está na caixa."
+        )
+        passos.append(
+            "Concluída a conferência, a devolução aparece para você só como Conferida. O resultado fica com o escritório."
         )
     if pode_decidir(user):
         passos += [
             "Depois da conferência, veja o Físico × XML: falta, sobra, peça fora do XML ou EAN não cadastrado.",
             "Se precisar corrigir uma quantidade, use o Ajuste forçado. Fica registrado quem ajustou, quando e de quanto para quanto.",
+            "Depois que a devolução vai ao financeiro, o Ajuste forçado some: a conferência não muda mais.",
         ]
     return passos
 
@@ -70,7 +89,7 @@ def _passos_financeiro(user):
     passos = [
         "Conferência sem divergência: a devolução já fica pronta para o financeiro.",
         "Com divergência, a devolução pede uma decisão: clique em Seguir com os ajustes ou em Não seguir: direto ao financeiro (escreva o motivo).",
-        "Seguindo com os ajustes: se sobrou peça, a loja importa a nota complementar; se faltou, anexe a nota da BSG em Anexar nota da BSG.",
+        "Seguindo com os ajustes: se sobrou peça, a loja envia a nota complementar pelo portal; se faltou, anexe a nota da BSG em Anexar nota da BSG.",
         "Com tudo em ordem, clique em Enviar ao financeiro. O contas a receber recebe um e-mail com o resumo.",
         "A decisão pode ser mudada até o envio. Depois de enviada, a devolução não volta atrás.",
     ]
@@ -108,7 +127,7 @@ CAPITULOS = [
         "titulo": "Nova Solicitação",
         "icone": "i-nova",
         "url": "nova_solicitacao",
-        "quem": _todos,
+        "quem": pode_abrir_solicitacao,
         "historia": "Chegou na loja uma caixa de peças para devolver. Antes de mandar ao CD, a loja registra tudo no portal: o motivo, cada peça e as fotos.",
         "passos": lambda user: [
             "Clique em Nova Solicitação no menu.",
@@ -149,12 +168,7 @@ CAPITULOS = [
         "url": "minha_loja",
         "quem": _todos,
         "historia": "A loja quer saber em que pé está cada devolução. Aqui ficam todas as solicitações e devoluções, com o status de cada uma.",
-        "passos": lambda user: [
-            "Clique em Minha loja no menu (para o escritório e o CD, aparece Todas as lojas).",
-            "Em Solicitações, veja o que foi aberto e o status de cada uma.",
-            "Em Devoluções, clique no código para abrir a devolução com os itens, o XML, a conferência e o financeiro.",
-            "Usuário de loja vê só a própria loja.",
-        ],
+        "passos": _passos_minha_loja,
         "demo": {
             "titulo": "Minha loja",
             "chips": ["Solicitações", "Devoluções"],
@@ -172,16 +186,17 @@ CAPITULOS = [
         "historia": "A solicitação foi aprovada e virou devolução. Antes, o XML da nota ia por e-mail; agora a loja anexa o arquivo direto na devolução.",
         "passos": lambda user: [
             "Em Minha loja, clique no código da devolução (DEVLOG, DEVENX ou DEVLOT).",
-            "No quadro XMLs Importados, clique em Enviar XML da nota.",
+            "No quadro Nota fiscal (XML), clique em Enviar XML da nota.",
             "Escolha o arquivo .xml da nota fiscal (pode ser mais de um), escreva uma observação se quiser e clique em Enviar.",
             "Pronto: o escritório recebe e confere a nota com os produtos. Não precisa mandar por e-mail.",
             "Se o CD receber peças a mais do que a nota, a devolução mostra Enviar nota complementar: envie o XML dessa nota do mesmo jeito.",
+            "Enviada a nota, a devolução mostra XML recebido, com o número da nota. A conferência dos produtos e das quantidades da nota fica com o escritório.",
             "Depois que a nota está na devolução, só o escritório pode trocá-la. Se precisar, fale com o escritório.",
         ],
         "demo": {
-            "titulo": "DEVLOG-0007 · XMLs Importados",
-            "chips": ["Itens", "XMLs importados"],
-            "linhas": [("Envie aqui o XML da nota fiscal", "", "cinza"), ("nota-000123.xml", "Enviado", "verde"), ("Itens XML registrados", "3", "cinza")],
+            "titulo": "DEVLOG-0007 · Nota fiscal (XML)",
+            "chips": ["Itens", "Nota fiscal"],
+            "linhas": [("Envie aqui o XML da nota fiscal", "", "cinza"), ("nota-000123.xml", "Enviado", "verde"), ("XML recebido · NF 000123", "", "cinza")],
             "botao": "Enviar XML da nota",
             "alvo": (80, 22),
         },
@@ -200,6 +215,8 @@ CAPITULOS = [
             "Em Solicitado × fiscal × físico, veja lado a lado o que foi pedido, o que está na nota e o que o CD recebeu.",
             "Se a loja devolveu a mais do que faturou, importe a nota complementar em Importar XML → Nota complementar.",
             "Tudo o que é importado fica no Histórico do XML.",
+            "Só o escritório vê os itens da nota, o histórico e o resultado da validação. A loja e o CD veem só que a nota chegou.",
+            "Depois que a devolução vai ao financeiro, o XML não muda mais: o botão Importar XML some.",
         ],
         "demo": {
             "titulo": "DEVLOG-0007",

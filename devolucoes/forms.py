@@ -93,6 +93,10 @@ class ImportarXMLForm(NovaCargaXMLMixin, PorUsuarioMixin, forms.Form):
         super().__init__(*args, **kwargs)
         self._campos_de_nova_carga()
         self.fields["modo"].label = "Se a devolução já tiver nota, o novo XML é:"
+        # Enviada ao financeiro ou concluída: o XML não muda mais.
+        self.fields["devolucao"].queryset = self.fields["devolucao"].queryset.exclude(
+            status__in=Devolucao.STATUS_ENCERRADOS
+        )
 
     devolucao = forms.ModelChoiceField(
         queryset=Devolucao.objects.none(),

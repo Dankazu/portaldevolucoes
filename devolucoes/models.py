@@ -172,6 +172,14 @@ class Devolucao(models.Model):
         ("CONCLUIDA", "Concluída"),
     ]
 
+    # Enviada ao financeiro ou concluída: não volta atrás. O XML e a
+    # conferência não mudam mais (nem substituir nota, nem ajustar quantidade).
+    STATUS_ENCERRADOS = ("NO_FINANCEIRO", "CONCLUIDA")
+
+    @property
+    def encerrada(self):
+        return self.status in self.STATUS_ENCERRADOS
+
     solicitacao_origem = models.ForeignKey(
         "SolicitacaoDevolucao",
         on_delete=models.PROTECT,

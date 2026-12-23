@@ -41,7 +41,7 @@
             {% for solicitacao in solicitacoes %}
             <tr>
                 <td>
-                    {% if solicitacao.status == "ABERTA" %}
+                    {% if solicitacao.status == "ABERTA" and pode_abrir_solicitacao %}
                     <a href="{% url 'adicionar_item_solicitacao' solicitacao.id %}">{{ solicitacao.codigo }}</a>
                     {% else %}
                     <a href="{% url 'visualizar_solicitacao' solicitacao.id %}">{{ solicitacao.codigo }}</a>
@@ -84,7 +84,7 @@
                 <td><a href="{% url 'visualizar_devolucao' devolucao.id %}">{{ devolucao.codigo_processo }}</a></td>
                 {% if administrador %}<td>{{ devolucao.loja }}</td>{% endif %}
                 <td>{{ devolucao.get_tipo_display }}</td>
-                <td>{% selo_status devolucao.status devolucao.get_status_display %}</td>
+                <td>{% selo_devolucao devolucao %}</td>
                 <td>{{ devolucao.criado_em|date:"d/m/Y H:i" }}</td>
             </tr>
             {% endfor %}

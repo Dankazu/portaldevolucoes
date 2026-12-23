@@ -72,7 +72,7 @@
                         <th>EAN</th>
                         <th>Família</th>
                         {% if not recebimento_cego %}<th class="centro">Quantidade</th>{% endif %}
-                        <th class="centro">Status</th>
+                        {% if pode_tratar_xml %}<th class="centro">Status</th>{% endif %}
                     </tr>
                 </thead>
 
@@ -95,9 +95,11 @@
                         </td>
                         {% endif %}
 
+                        {% if pode_tratar_xml %}
                         <td class="centro">
                             {% selo_status item.status_validacao item.get_status_validacao_display %}
                         </td>
+                        {% endif %}
                     </tr>
 
                     {% empty %}
@@ -124,9 +126,9 @@
 
         <div class="card-cabecalho">
 
-            <h2>XMLs Importados</h2>
+            <h2>{% if pode_tratar_xml %}XMLs Importados{% else %}Nota fiscal (XML){% endif %}</h2>
 
-            {% if pode_tratar_xml %}
+            {% if pode_tratar_xml and not devolucao.encerrada %}
             <div class="acoes">
 
                 <a
@@ -170,6 +172,21 @@
         {% elif xml_da_loja == "COMPLEMENTAR" %}
         <p class="aviso-loja">O CD recebeu peças a mais do que a nota. Envie aqui o XML da nota complementar.</p>
         {% endif %}
+
+        {% if not pode_tratar_xml %}
+
+        {% if notas_recebidas %}
+        <p><strong>XML recebido.</strong> O escritório valida a nota.</p>
+        <ul class="notas-recebidas">
+            {% for nota in notas_recebidas %}
+            <li>NF {{ nota.numero_nf|default:"-" }} · {{ nota.arquivo_xml }}</li>
+            {% endfor %}
+        </ul>
+        {% elif not xml_da_loja %}
+        <p>Nenhum XML recebido.</p>
+        {% endif %}
+
+        {% else %}
 
         <p>
             <strong>Itens XML registrados:</strong>
@@ -224,10 +241,12 @@
 
         {% endif %}
 
+        {% endif %}
+
     </div>
 
-    <!-- HISTÓRICO DAS CARGAS DE XML (fora do recebimento às cegas) -->
-    {% if importacoes_xml and not recebimento_cego %}
+    <!-- HISTÓRICO DAS CARGAS DE XML (só o escritório) -->
+    {% if importacoes_xml and pode_tratar_xml %}
     <div class="card">
 
         <h2>Histórico do XML</h2>
@@ -279,8 +298,8 @@
     </div>
     {% endif %}
 
-    <!-- RESULTADO DA VALIDAÇÃO (fora do recebimento às cegas) -->
-    {% if not recebimento_cego %}
+    <!-- RESULTADO DA VALIDAÇÃO (só o escritório) -->
+    {% if pode_tratar_xml %}
 
     <div class="card">
 
@@ -507,7 +526,7 @@
     </div>
     {% endif %}
 
-    {% if pode_conferir_fisico and xmls and not devolucao.conferencia %}
+    {% if pode_conferir_fisico and notas_recebidas and not devolucao.conferencia %}
     <!-- PRÓXIMO PASSO, DEPOIS DO XML -->
     <div class="card">
         <h2>Conferência no CD</h2>

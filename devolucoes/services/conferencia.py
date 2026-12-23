@@ -27,6 +27,7 @@ from django.utils import timezone
 from devolucoes.models import (
     AjusteConferencia,
     ConferenciaFisica,
+    Devolucao,
     ItemConferencia,
     ItemDevolucao,
     ItemXMLOrigem,
@@ -307,6 +308,11 @@ def ajustar(conferencia, volume_id, ean, quantidade, usuario, motivo=""):
     with transaction.atomic():
 
         conferencia = _travar(conferencia, aberta=False)
+
+        if Devolucao.objects.get(id=conferencia.devolucao_id).encerrada:
+            raise ErroConferencia(
+                "Esta devolução já foi enviada ao financeiro: a conferência não muda mais."
+            )
 
         volume = conferencia.volumes.filter(id=volume_id).first()
 
