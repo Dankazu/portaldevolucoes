@@ -58,6 +58,9 @@ class LoginObrigatorioTests(TestCase):
         self.assertFalse(Devolucao.objects.exists())
 
     def test_entrar_e_sair(self):
+        from django.utils import timezone
+        # Já entrou antes (no primeiro login a troca de senha é obrigatória).
+        User.objects.filter(id=self.usuario.id).update(last_login=timezone.now())
         url = reverse("solicitacoes_em_analise")
         resposta = self.client.post(reverse("login"), {
             "username": "maria", "password": "senha-teste-1", "next": url,
@@ -2461,3 +2464,76 @@ class LimiteDeLoginTests(TestCase):
             self.assertNotIn("maria", chave)
             self.assertNotIn("203.0.113.7", chave)
 
+
+class TrocaDeSenhaTests(TestCase):
+
+    def setUp(self):
+        self.loja = Loja.objects.create(numero_loja="9", nome_loja="Pátio Paulista")
+        self.usuario = User.objects.create_user("teste.loja", password="Provisoria-2026")
+        PerfilUsuario.objects.create(usuario=self.usuario, papel="LOJA", loja=self.loja)
+
+    def entrar(self, senha="Provisoria-2026"):
+        return self.client.post(reverse("login"), {
+            "username": "teste.loja", "password": senha,
+        })
+
+    def trocar(self, atual="Provisoria-2026", nova="Nova-Senha-Loja-9"):
+        return self.client.post(reverse("trocar_senha"), {
+            "old_password": atual, "new_password1": nova, "new_password2": nova,
+        }, follow=True)
+
+    def test_primeiro_login_obriga_a_trocar(self):
+        self.assertRedirects(self.entrar(), reverse("trocar_senha"))
+        for rota in ("home", "nova_solicitacao", "minha_loja"):
+            self.assertRedirects(self.client.get(reverse(rota)), reverse("trocar_senha"))
+        tela = self.client.get(reverse("trocar_senha"))
+        self.assertContains(tela, "troque a senha provisória")
+        self.assertEqual(self.client.get(reverse("privacidade")).status_code, 200)
+        # Sair e entrar de novo não livra da troca.
+        self.client.post(reverse("logout"))
+        self.assertRedirects(self.entrar(), reverse("trocar_senha"))
+        # A nova senha não pode ser a mesma.
+        self.assertContains(self.trocar(nova="Provisoria-2026"), "precisa ser diferente")
+        self.assertContains(self.trocar(atual="errada"), "senha antiga")
+        resposta = self.trocar()
+        self.assertRedirects(resposta, reverse("home"))
+        self.assertContains(resposta, "Senha trocada")
+        self.assertEqual(self.client.get(reverse("minha_loja")).status_code, 200)
+        self.client.post(reverse("logout"))
+        self.assertRedirects(
+            self.entrar("Nova-Senha-Loja-9"), reverse("home"), fetch_redirect_response=False
+        )
+        self.assertFalse(self.usuario.groups.exists())
+
+    def test_quem_ja_entrou_troca_quando_quiser(self):
+        from django.utils import timezone
+        User.objects.filter(id=self.usuario.id).update(last_login=timezone.now())
+        self.assertRedirects(self.entrar(), reverse("home"), fetch_redirect_response=False)
+        self.assertContains(self.client.get(reverse("home")), reverse("trocar_senha"))
+        tela = self.client.get(reverse("trocar_senha"))
+        self.assertContains(tela, "Informe a senha atual")
+        self.assertRedirects(self.trocar(), reverse("home"))
+
+    def test_senha_definida_na_administracao_e_provisoria(self):
+        from django.utils import timezone
+        admin = User.objects.create_superuser("chefe", password="x")
+        self.client.force_login(admin)
+        self.client.post(reverse("admin:auth_user_add"), {
+            "username": "nova.loja", "usable_password": "true",
+            "password1": "Provisoria-2026", "password2": "Provisoria-2026",
+            "_save": "Salvar",
+            "perfil-TOTAL_FORMS": "1", "perfil-INITIAL_FORMS": "0",
+            "perfil-MIN_NUM_FORMS": "0", "perfil-MAX_NUM_FORMS": "1",
+            "perfil-0-papel": "LOJA", "perfil-0-loja": self.loja.id,
+        })
+        from .services.troca_senha import precisa_trocar
+        self.assertTrue(precisa_trocar(User.objects.get(username="nova.loja")))
+        User.objects.filter(id=self.usuario.id).update(last_login=timezone.now())
+        self.client.post(
+            reverse("admin:auth_user_password_change", args=[self.usuario.id]),
+            {"usable_password": "true", "password1": "Outra-Provisoria-1", "password2": "Outra-Provisoria-1"},
+        )
+        self.usuario.refresh_from_db()
+        self.assertTrue(precisa_trocar(self.usuario))
+        self.client.logout()
+        self.assertRedirects(self.entrar("Outra-Provisoria-1"), reverse("trocar_senha"))

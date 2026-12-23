@@ -29,9 +29,22 @@ class EntrarView(LoginView):
 
     def form_valid(self, form):
         from .services.limite_login import limpar_usuario
+        from .services.troca_senha import CHAVE_SESSAO, exigir_troca, precisa_trocar
 
-        limpar_usuario(form.get_user().get_username())
-        return super().form_valid(form)
+        usuario = form.get_user()
+        limpar_usuario(usuario.get_username())
+
+        # Primeiro login: a senha veio de outra pessoa, então tem de trocar.
+        if usuario.last_login is None:
+            exigir_troca(usuario)
+
+        resposta = super().form_valid(form)
+
+        if precisa_trocar(usuario):
+            self.request.session[CHAVE_SESSAO] = True
+            return redirect('trocar_senha')
+
+        return resposta
 
     def form_invalid(self, form):
         from .services.limite_login import ip_do_pedido, minutos_bloqueado, registrar_falha

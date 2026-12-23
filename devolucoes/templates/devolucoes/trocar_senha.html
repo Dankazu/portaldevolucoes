@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Trocar senha
+{% endblock %}
+
+{% block content %}
+
+<div class="page-title">
+
+    <h1>Trocar senha</h1>
+
+    {% if obrigatoria %}
+    <p>
+        Por segurança, troque a senha provisória antes de usar o portal.
+        A nova senha é só sua: não passe para ninguém.
+    </p>
+    {% else %}
+    <p>Informe a senha atual e escolha uma nova.</p>
+    {% endif %}
+
+</div>
+
+<div class="card">
+
+    <form method="post" class="form-senha">
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <div class="acoes">
+
+            <button class="btn" type="submit">Trocar senha</button>
+
+            {% if obrigatoria %}
+            <button class="btn btn-secundario" type="submit" form="form-sair">Sair</button>
+            {% else %}
+            <a class="btn btn-secundario" href="{% url 'home' %}">Cancelar</a>
+            {% endif %}
+
+        </div>
+
+    </form>
+
+    {% if obrigatoria %}
+    <form id="form-sair" method="post" action="{% url 'logout' %}">{% csrf_token %}</form>
+    {% endif %}
+
+</div>
+
+{% endblock %}

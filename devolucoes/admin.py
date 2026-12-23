@@ -583,6 +583,16 @@ class TrocaDeSenhaForm(AdminPasswordChangeForm):
         "Se desabilitar, a senha atual deste usuário será perdida.</li></ul>",
     )
 
+    def save(self, commit=True):
+        # Senha definida pela Administração é provisória: a pessoa troca
+        # no próximo login.
+        from .services.troca_senha import exigir_troca
+
+        usuario = super().save(commit=commit)
+        if commit and usuario.has_usable_password():
+            exigir_troca(usuario)
+        return usuario
+
 
 admin.site.unregister(User)
 admin.site.unregister(Group)
@@ -611,6 +621,13 @@ class UsuarioAdmin(PermissoesEmPortuguesMixin, UserAdmin):
     )
 
     inlines = [PerfilUsuarioInline]
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        # Cadastro novo com senha: provisória, troca no primeiro login.
+        if not change and form.instance.has_usable_password():
+            from .services.troca_senha import exigir_troca
+            exigir_troca(form.instance)
 
     list_display = UserAdmin.list_display + ("perfil_do_usuario", "loja_do_usuario")
 

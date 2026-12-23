@@ -88,6 +88,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Exige login em todas as telas, exceto a propria tela de login.
     'django.contrib.auth.middleware.LoginRequiredMiddleware',
+    # Senha provisória: só abre a tela de troca de senha até trocar.
+    'devolucoes.middleware.TrocaDeSenhaObrigatoriaMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
