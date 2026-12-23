@@ -428,20 +428,34 @@ class RegrasTests(TestCase):
             self.client.get(reverse("regras")), "Nenhuma versão publicada"
         )
 
-    def test_mostra_onde_mudou(self):
+    def test_em_vigor_limpo_e_versao_com_alteracoes(self):
         self.publicar("## 1. Um\nNada muda aqui\n## 2. Dois\nPrazo de 10 dias\n| A | velho |")
         resposta = self.publicar(
             "## 1. Um\nNada muda aqui\n## 2. Dois\nPrazo de 30 dias\n| A | atual |"
             "\n<script>x</script>"
         )
+        # Depois de publicar, abre a versão nova com as marcas.
         for trecho in (
             "<del>10</del><ins>30</ins>", "<del>velho</del><ins>atual</ins>",
-            "<ins>&lt;script&gt;x&lt;/script&gt;</ins>",
+            "<ins>&lt;script&gt;x&lt;/script&gt;</ins>", "Nada muda aqui",
+            "Alterações da Versão 2 em relação à Versão 1",
         ):
             self.assertContains(resposta, trecho)
-        self.assertNotContains(resposta, "Nada muda aqui")
-        completo = self.client.get(reverse("regras") + "?completo")
-        self.assertContains(completo, "Nada muda aqui")
+        alteradas = self.client.get(reverse("regras_versao", args=[2]) + "?alteradas")
+        self.assertContains(alteradas, "<del>10</del><ins>30</ins>")
+        self.assertNotContains(alteradas, "Nada muda aqui")
+        # A tela principal mostra só o texto em vigor, sem marcas.
+        vigor = self.client.get(reverse("regras"))
+        self.assertContains(vigor, "Prazo de 30 dias")
+        self.assertContains(vigor, "Regras em vigor")
+        self.assertNotContains(vigor, "<del>")
+        self.assertNotContains(vigor, "<ins>")
+        self.assertNotContains(vigor, "Prazo de 10")
+        self.assertContains(vigor, "Versões e o que mudou em cada uma (2)")
+        primeira = self.client.get(reverse("regras_versao", args=[1]))
+        self.assertContains(primeira, "Primeira versão")
+        self.assertContains(primeira, "Prazo de 10 dias")
+        self.assertNotContains(primeira, "<ins>")
 
     def test_recusa_texto_igual_ou_desatualizado(self):
         self.publicar("Texto")
@@ -460,7 +474,7 @@ class RegrasTests(TestCase):
         )
         resposta = self.publicar("## 1. Um\nPrazo de 30 dias", "[Novo] Ignorado")
         self.assertContains(resposta, "<del>10</del><ins>30</ins>")
-        self.assertContains(resposta, "Versões anteriores (1)")
+        self.assertContains(resposta, "Versões e o que mudou em cada uma (2)")
         for trecho in ("como testar", "Funcionou", "Antigo", "Ignorado"):
             self.assertNotContains(resposta, trecho)
         self.assertNotContains(

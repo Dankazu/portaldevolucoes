@@ -1038,7 +1038,12 @@ a.fluxo-card:hover .fluxo-numero{
 .regras ins{
     background:#d3f5dd;
     color:#0b5a24;
-    text-decoration:none;
+    text-decoration:underline;
+}
+
+.regras-historico a[aria-current="page"]{
+    font-weight:600;
+    background:var(--cinza-claro, #f3f3f3);
 }
 
 .regras del{

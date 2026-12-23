@@ -18,7 +18,7 @@ Regras de Negócio
 
             <p>
                 Versão {{ versao.numero }}: {{ versao.titulo }}
-                {% if versao.numero == versoes.0.numero %}<span class="selo-vigor">Em vigor</span>{% endif %}<br>
+                {% if em_vigor %}<span class="selo-vigor">Em vigor</span>{% endif %}<br>
                 Publicada por {{ versao.criado_por.get_username }}
                 em {{ versao.criado_em|date:"d/m/Y H:i" }}
             </p>
@@ -35,51 +35,45 @@ Regras de Negócio
 
     </div>
 
-    {% if versoes|length > 1 %}
+    {% if versao %}
 
-    {% if em_vigor %}
-
-    <details class="regras-historico">
-
-        <summary>Versões anteriores ({{ versoes|length|add:"-1" }})</summary>
-
-        <ul>
-            {% for v in versoes %}{% if not forloop.first %}
-            <li>
-                <a href="{% url 'regras_versao' v.numero %}">
-                    <span class="historico-numero">Versão {{ v.numero }}</span>
-                    <span class="historico-titulo">{{ v.titulo }}</span>
-                    <span class="historico-data">{{ v.criado_em|date:"d/m/Y" }} · {{ v.criado_por.get_username }}</span>
-                </a>
-            </li>
-            {% endif %}{% endfor %}
-        </ul>
-
-    </details>
-
-    {% else %}
+    {% if alteracoes %}
 
     <p class="regras-aviso-antiga">
-        Versão antiga, só para consulta.
-        <a href="{% url 'regras' %}">Ir para a Versão {{ versoes.0.numero }} (em vigor)</a>
+        {% if anterior %}Alterações da Versão {{ versao.numero }} em relação à Versão {{ anterior.numero }}.{% else %}Primeira versão, sem versão anterior para comparar.{% endif %}
+        <a href="{% url 'regras' %}">Ver as regras em vigor</a>
     </p>
 
     {% endif %}
 
-    {% endif %}
+    <details class="regras-historico"{% if alteracoes %} open{% endif %}>
 
-    {% if versao %}
+        <summary>Versões e o que mudou em cada uma ({{ versoes|length }})</summary>
+
+        <ul>
+            {% for v in versoes %}
+            <li>
+                <a href="{% url 'regras_versao' v.numero %}"{% if alteracoes and v.numero == versao.numero %} aria-current="page"{% endif %}>
+                    <span class="historico-numero">Versão {{ v.numero }}{% if forloop.first %} (em vigor){% endif %}</span>
+                    <span class="historico-titulo">{{ v.titulo }}</span>
+                    <span class="historico-data">{{ v.criado_em|date:"d/m/Y" }} · {{ v.criado_por.get_username }}</span>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+
+    </details>
 
     <section class="card">
 
         <div class="regras-topo">
 
-            <h2>{% if not anterior %}Texto das regras{% elif completo %}Documento completo{% else %}Onde o texto mudou{% endif %}</h2>
+            <h2>{% if not alteracoes %}Regras em vigor{% elif not anterior %}Texto da Versão {{ versao.numero }}{% elif so_alteradas %}Só as seções alteradas{% else %}Documento com as alterações marcadas{% endif %}</h2>
 
             {% if anterior %}
 
-            <a href="{% url 'regras_versao' versao.numero %}{% if not completo %}?completo{% endif %}">
-                {% if completo %}Ver só as seções alteradas{% else %}Ver documento completo{% endif %}
+            <a href="{% url 'regras_versao' versao.numero %}{% if not so_alteradas %}?alteradas{% endif %}">
+                {% if so_alteradas %}Ver documento inteiro{% else %}Ver só as seções alteradas{% endif %}
             </a>
 
             {% endif %}
@@ -89,8 +83,8 @@ Regras de Negócio
         {% if anterior %}
 
         <p>
-            Comparação com a versão {{ anterior.numero }}:
-            <ins>texto novo</ins> <del>texto retirado</del>
+            <del>Riscado</del>: como era na Versão {{ anterior.numero }}.
+            <ins>Sublinhado</ins>: como ficou na Versão {{ versao.numero }}.
         </p>
 
         {% endif %}

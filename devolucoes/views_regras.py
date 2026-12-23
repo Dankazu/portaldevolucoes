@@ -24,13 +24,18 @@ def regras(request, numero=None):
         numero=versoes[0].numero if numero is None else numero
     )
 
-    anterior = VersaoRegra.objects.filter(
-        numero__lt=versao.numero
-    ).first()
+    # /regras/ mostra o documento em vigor limpo, sem marcas.
+    # /regras/<n>/ mostra a versão n como no controle de alterações do
+    # Word: o que era (riscado) e o que ficou (sublinhado), em relação
+    # à versão anterior.
+    alteracoes = numero is not None
 
-    em_vigor = versao.numero == versoes[0].numero
+    anterior = (
+        VersaoRegra.objects.filter(numero__lt=versao.numero).first()
+        if alteracoes else None
+    )
 
-    completo = anterior is None or "completo" in request.GET
+    so_alteradas = anterior is not None and "alteradas" in request.GET
 
     secoes = comparar(
         anterior.texto if anterior else None,
@@ -43,12 +48,13 @@ def regras(request, numero=None):
         {
             "versoes": versoes,
             "versao": versao,
-            "em_vigor": em_vigor,
+            "em_vigor": versao.numero == versoes[0].numero,
+            "alteracoes": alteracoes,
             "anterior": anterior,
-            "completo": completo,
+            "so_alteradas": so_alteradas,
             "secoes": [
                 secao for secao in secoes
-                if completo or secao["mudancas"]
+                if not so_alteradas or secao["mudancas"]
             ],
         }
     )
