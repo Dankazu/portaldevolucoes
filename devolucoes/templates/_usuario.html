@@ -12,6 +12,7 @@
         <a href="{% url 'admin:password_change' %}">Alterar senha</a>
         {% endif %}
         {% endif %}
+        <a href="{% url 'privacidade' %}">Aviso de privacidade</a>
         <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
             <button type="submit">Sair</button>

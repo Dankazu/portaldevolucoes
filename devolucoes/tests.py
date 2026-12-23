@@ -2374,3 +2374,27 @@ class FotosAdminEPaginacaoTests(FluxoBase):
         self.assertContains(segunda, codigos[0])
         self.assertContains(segunda, "← Anterior")
         self.assertEqual(fora.status_code, 200)
+
+
+class AvisoDePrivacidadeTests(TestCase):
+
+    def test_abre_sem_login_e_tem_o_essencial(self):
+        resposta = self.client.get(reverse("privacidade"))
+        self.assertEqual(resposta.status_code, 200)
+        for trecho in (
+            "Aviso de privacidade",
+            "BSG Bijou Brasil Comércio Varejista Ltda",
+            "Encarregado pelo tratamento",
+            "5 anos, contados a partir do ano seguinte ao do registro",
+            "enquanto a pessoa usa o portal",
+            "hash",
+        ):
+            self.assertContains(resposta, trecho)
+
+    def test_link_no_login_no_menu_e_no_cadastro_de_usuario(self):
+        url = reverse("privacidade")
+        self.assertContains(self.client.get(reverse("login")), f'href="{url}"')
+        admin = User.objects.create_superuser("adm", password="x")
+        self.client.force_login(admin)
+        self.assertContains(self.client.get("/"), f'href="{url}"')
+        self.assertContains(self.client.get(reverse("admin:auth_user_add")), 'href="/privacidade/"')

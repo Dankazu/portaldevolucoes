@@ -598,6 +598,18 @@ class UsuarioAdmin(PermissoesEmPortuguesMixin, UserAdmin):
 
     change_password_form = TrocaDeSenhaForm
 
+    # Cadastro de usuário: o aviso de privacidade diz o que o portal guarda.
+    add_fieldsets = (
+        (None, {
+            **UserAdmin.add_fieldsets[0][1],
+            "description": (
+                'O portal guarda os dados do usuário conforme o '
+                '<a href="/privacidade/" target="_blank" rel="noopener">aviso de privacidade</a>. '
+                'Informe só o necessário.'
+            ),
+        }),
+    )
+
     inlines = [PerfilUsuarioInline]
 
     list_display = UserAdmin.list_display + ("perfil_do_usuario", "loja_do_usuario")

@@ -283,5 +283,17 @@ FINANCEIRO_AVISO_PARA = [
     if email.strip()
 ]
 
+# Aviso de privacidade (LGPD): responsável pelos dados e encarregado.
+# Podem ser trocados pelas variáveis de ambiente de mesmo nome.
+PRIVACIDADE_CONTROLADOR = os.environ.get(
+    'PRIVACIDADE_CONTROLADOR', 'BSG Bijou Brasil Comércio Varejista Ltda (matriz)'
+).strip()
+PRIVACIDADE_CONTROLADOR_CNPJ = os.environ.get('PRIVACIDADE_CONTROLADOR_CNPJ', '32.453.107/0001-81').strip()
+PRIVACIDADE_CONTROLADOR_CIDADE = os.environ.get('PRIVACIDADE_CONTROLADOR_CIDADE', 'Itajaí/SC').strip()
+PRIVACIDADE_ENCARREGADO_EMAIL = os.environ.get(
+    'PRIVACIDADE_ENCARREGADO_EMAIL', 'danillo.rego.ext@bsg.global'
+).strip()
+PRIVACIDADE_ATUALIZADO_EM = '23/12/2026'
+
 # Endereço do portal, para o link no aviso.
 PORTAL_URL = os.environ.get('PORTAL_URL', 'https://portaldevolucoes.vercel.app').strip()

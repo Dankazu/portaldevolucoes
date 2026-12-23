@@ -1,0 +1,133 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aviso de privacidade | Portal de Devoluções</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link rel="icon" href="{% static 'img/icones/favicon.ico' %}" sizes="48x48">
+</head>
+<body class="privacidade-pagina">
+
+<header class="privacidade-topo">
+    <img class="privacidade-logo" src="{% static 'img/logo-todomoda-branco.svg' %}" alt="TODOMODA" width="185" height="21">
+    <span>Portal de Devoluções</span>
+</header>
+
+<main class="privacidade">
+
+    <a class="voltar" href="{% if user.is_authenticated %}/{% else %}{% url 'login' %}{% endif %}">← {% if user.is_authenticated %}Voltar ao portal{% else %}Entrar{% endif %}</a>
+
+    <h1>Aviso de privacidade</h1>
+    <p class="texto-suave">Atualizado em {{ atualizado_em }}.</p>
+
+    <p>
+        Este aviso explica quais dados pessoais o Portal de Devoluções guarda, para quê,
+        por quanto tempo e como exercer os seus direitos, conforme a Lei Geral de Proteção
+        de Dados (Lei nº 13.709/2018, LGPD).
+    </p>
+
+    <h2>Quem é o responsável pelos dados</h2>
+    <p>
+        <strong>{{ controlador }}</strong>{% if controlador_cnpj %}, CNPJ {{ controlador_cnpj }}{% endif %}{% if controlador_cidade %}, {{ controlador_cidade }}{% endif %}.
+    </p>
+    <p>
+        Encarregado pelo tratamento de dados pessoais:
+        {% if encarregado_email %}<a href="mailto:{{ encarregado_email }}">{{ encarregado_email }}</a>{% else %}a definir{% endif %}.
+    </p>
+
+    <h2>Quem usa o portal</h2>
+    <p>
+        O portal é de uso interno: equipes das lojas, do centro de distribuição (CD), do
+        escritório e do financeiro. O acesso é só com usuário e senha criados pela
+        administração. Não há cadastro aberto ao público.
+    </p>
+
+    <h2>Quais dados o portal guarda e para quê</h2>
+    <table class="privacidade-tabela">
+        <thead>
+            <tr><th>Dados</th><th>Para quê</th></tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Cadastro do usuário: nome de usuário, nome e sobrenome e e-mail (quando informados), perfil de acesso e loja ligada. A senha é guardada só de forma cifrada (hash), nunca em texto.</td>
+                <td>Identificar quem entra e limitar o que cada perfil vê e faz (por exemplo, a loja vê só as próprias devoluções).</td>
+            </tr>
+            <tr>
+                <td>Data de criação do cadastro e do último acesso; cookies de sessão e de segurança do login.</td>
+                <td>Manter você conectado e proteger o login. O portal não usa cookies de propaganda nem de análise de navegação.</td>
+            </tr>
+            <tr>
+                <td>Registro de quem fez cada ação e quando: abrir, aprovar ou reprovar solicitações, importar XML, conferir no CD, ajustar a conferência, decidir os ajustes fiscais, anexar a nota da BSG, enviar ao financeiro e fazer o encontro de contas. Também o histórico de alterações feitas na administração.</td>
+                <td>Controle do processo, auditoria e apuração de divergências.</td>
+            </tr>
+            <tr>
+                <td>Observações, motivos e justificativas escritos pelos usuários.</td>
+                <td>Explicar decisões e divergências. Não escreva nesses campos dados pessoais que não sejam necessários.</td>
+            </tr>
+            <tr>
+                <td>Notas fiscais (XML de NF-e) importadas, guardadas como chegaram, inclusive as substituídas. Elas trazem dados das empresas emitente e destinatária (razão social, CNPJ e endereço) e podem trazer dados do transporte.</td>
+                <td>Conferir o fiscal com o solicitado e com o físico, e cumprir obrigações fiscais.</td>
+            </tr>
+            <tr>
+                <td>Fotos dos produtos devolvidos.</td>
+                <td>Comprovar o estado do produto. Fotografe só o produto, sem pessoas nem documentos.</td>
+            </tr>
+            <tr>
+                <td>E-mail dos destinatários do aviso ao financeiro e nome de quem enviou a devolução.</td>
+                <td>Avisar o financeiro de que há um encontro de contas a fazer.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>Bases legais</h2>
+    <p>
+        Os dados são tratados para cumprir obrigações legais e fiscais (art. 7º, II, da LGPD),
+        para executar a relação de trabalho ou de prestação de serviços de quem usa o portal
+        (art. 7º, V) e pelo legítimo interesse de controlar o processo de devoluções e a
+        segurança do acesso (art. 7º, IX).
+    </p>
+
+    <h2>Com quem os dados são compartilhados</h2>
+    <p>
+        Os dados não são vendidos nem usados para propaganda. Para funcionar, o portal usa
+        fornecedores que guardam ou transmitem os dados em nome do responsável:
+    </p>
+    <ul>
+        <li>Vercel: hospedagem do portal (servidores em São Paulo). Registra dados técnicos de acesso, como endereço IP e navegador, por tempo limitado.</li>
+        <li>Supabase: banco de dados (servidores em São Paulo).</li>
+        <li>Cloudflare: armazenamento das fotos dos produtos.</li>
+        <li>Locaweb: envio dos avisos por e-mail.</li>
+    </ul>
+    <p>
+        Alguns desses fornecedores são empresas de fora do Brasil e podem tratar dados no
+        exterior, com as garantias previstas na LGPD.
+    </p>
+
+    <h2>Por quanto tempo</h2>
+    <ul>
+        <li>Devoluções, notas fiscais (XML) e histórico: <strong>5 anos, contados a partir do ano seguinte ao do registro</strong>.</li>
+        <li>Cadastro do usuário: enquanto a pessoa usa o portal. Quando deixa de usar, o acesso é desativado; o nome de usuário continua ligado às ações registradas pelo prazo acima.</li>
+    </ul>
+
+    <h2>Seus direitos</h2>
+    <p>
+        Você pode pedir a confirmação de que tratamos seus dados, acesso, correção de dados
+        incompletos ou errados, informação sobre com quem compartilhamos, e a eliminação ou
+        anonimização do que não for mais necessário, ressalvados os registros que a lei manda
+        guardar. Para isso, escreva ao encarregado{% if encarregado_email %} (<a href="mailto:{{ encarregado_email }}">{{ encarregado_email }}</a>){% endif %}.
+        Você também pode procurar a Autoridade Nacional de Proteção de Dados (ANPD).
+    </p>
+
+    <h2>Segurança</h2>
+    <p>
+        O acesso é feito por conexão cifrada (HTTPS), as telas do portal só abrem com login e
+        cada perfil vê apenas o necessário para o seu trabalho. As senhas são guardadas cifradas. Se você suspeitar de
+        acesso indevido à sua conta, troque a senha e avise o encarregado.
+    </p>
+
+</main>
+
+</body>
+</html>
