@@ -18,6 +18,11 @@ from .acesso import (
 )
 
 
+def _equipe(user):
+    """Os Cadastros abrem a Administração: só para a equipe (is_staff)."""
+    return bool(user and user.is_authenticated and user.is_staff)
+
+
 def _todos(user):
     return True
 
@@ -121,7 +126,8 @@ CAPITULOS = [
             "chips": ["Solicitação", "Análise", "Conferência", "Financeiro"],
             "linhas": [("Nova Solicitação", "Etapa 1", "cinza"), ("Análise e aprovação", "Etapa 2", "azul"), ("Conferência no CD", "Etapa 6", "cinza")],
             "botao": "",
-            "alvo": (24, 58),
+            "dica": "clique na etapa Análise e aprovação",
+            "dica_curta": "Clique na etapa",
         },
     },
     {
@@ -144,7 +150,6 @@ CAPITULOS = [
             "chips": ["EAN", "Quantidade", "Foto"],
             "linhas": [("7890000000017 · Brinco exemplo", "3 peças", "cinza"), ("7890000000024 · Colar exemplo", "Foto ok", "verde"), ("7890000000031 · Anel exemplo", "Sem foto", "ambar")],
             "botao": "Finalizar Solicitação",
-            "alvo": (80, 22),
         },
     },
     {
@@ -160,7 +165,15 @@ CAPITULOS = [
             "chips": ["20 por página"],
             "linhas": [("SOL-00012 · Loja Exemplo", "Em análise", "azul"), ("SOL-00011 · Loja Exemplo", "Aprovada", "verde"), ("SOL-00010 · Loja Exemplo", "Reprovada", "ambar")],
             "botao": "Aprovar",
-            "alvo": (82, 22),
+        },
+        # Quem não decide (loja, CD) não clica em Aprovar: abre a solicitação.
+        "demo_de": lambda user: None if pode_decidir(user) else {
+            "titulo": "Solicitações em Análise",
+            "chips": ["20 por página"],
+            "linhas": [("SOL-00012 · Loja Exemplo", "Em análise", "azul"), ("SOL-00011 · Loja Exemplo", "Aprovada", "verde"), ("SOL-00010 · Loja Exemplo", "Reprovada", "ambar")],
+            "botao": "",
+            "dica": "clique no código da solicitação para ver o status",
+            "dica_curta": "Clique no código",
         },
     },
     {
@@ -176,7 +189,8 @@ CAPITULOS = [
             "chips": ["Solicitações", "Devoluções"],
             "linhas": [("DEVLOG-0007 · Loja Exemplo", "Na conferência", "azul"), ("DEVENX-0005 · Loja Exemplo", "No financeiro", "cinza"), ("DEVLOT-0002 · Loja Exemplo", "Concluída", "verde")],
             "botao": "",
-            "alvo": (30, 58),
+            "dica": "clique no código da devolução, DEVENX-0005",
+            "dica_curta": "Clique no código",
         },
     },
     {
@@ -200,7 +214,6 @@ CAPITULOS = [
             "chips": ["Itens", "Nota fiscal"],
             "linhas": [("Envie aqui o XML da nota fiscal", "", "cinza"), ("nota-000123.xml", "Enviado", "verde"), ("XML recebido · NF 000123", "", "cinza")],
             "botao": "Enviar XML da nota",
-            "alvo": (80, 22),
         },
     },
     {
@@ -225,7 +238,6 @@ CAPITULOS = [
             "chips": ["Itens", "XMLs importados", "Validação"],
             "linhas": [("Nota 000123 · 3 itens", "Importada", "verde"), ("SKU 00001 · 3 solicitado / 3 nota", "OK", "verde"), ("SKU 00002 · 2 solicitado / 1 nota", "Divergente", "ambar")],
             "botao": "Validar XML",
-            "alvo": (82, 22),
         },
     },
     {
@@ -246,7 +258,6 @@ CAPITULOS = [
             "chips": ["Por SKU"],
             "linhas": [("SKU 00002 · Colar exemplo", "Falta 1", "ambar"), ("SKU 00005 · Pulseira exemplo", "Fora do XML", "ambar"), ("SKU 00001 · Brinco exemplo", "OK", "verde")],
             "botao": "Gravar análise do XML",
-            "alvo": (78, 22),
         },
     },
     {
@@ -262,7 +273,6 @@ CAPITULOS = [
             "chips": ["Caixa CCG0000001", "Bipar"],
             "linhas": [("7890000000017", "+1 peça", "verde"), ("7890000000024", "+1 peça", "verde"), ("Caixa aberta · 2 peças", "", "cinza")],
             "botao": "Encerrar caixa",
-            "alvo": (80, 22),
         },
     },
     {
@@ -278,7 +288,6 @@ CAPITULOS = [
             "chips": ["Pronta", "No financeiro", "Concluída"],
             "linhas": [("DEVLOG-0007 · Loja Exemplo", "Aguardando decisão", "ambar"), ("DEVENX-0005 · Loja Exemplo", "Pronta", "azul"), ("DEVLOT-0002 · Loja Exemplo", "Concluída", "verde")],
             "botao": "Enviar ao financeiro",
-            "alvo": (80, 22),
         },
     },
     {
@@ -300,7 +309,75 @@ CAPITULOS = [
             "chips": ["Nome", "E-mail", "Perfil", "Loja"],
             "linhas": [("Maria Exemplo · maria@exemplo.com", "Loja", "cinza"), ("Convites sem senha criada", "1", "ambar"), ("joao.exemplo", "Reenviar convite", "azul")],
             "botao": "Enviar convite",
-            "alvo": (80, 22),
+        },
+    },
+    {
+        "id": "produtos",
+        "titulo": "Importar Produtos",
+        "icone": "i-importar",
+        "url": "importar_produtos",
+        "quem": eh_administrador,
+        "historia": "Chegaram produtos novos na coleção. Sem eles no cadastro, a loja não consegue bipar o EAN. O administrador atualiza a base com a planilha.",
+        "passos": lambda user: [
+            "Clique em Importar Produtos no menu.",
+            "Escolha a planilha Excel (.xlsx) com as colunas SKU, EAN e FAMILIA.",
+            "Clique em Importar Produtos. SKU novo é inserido; SKU que já existe tem o EAN e a família atualizados.",
+            "Confira o resultado: inseridos, atualizados, erros (linha sem SKU ou SKU repetido) e sem EAN.",
+            "O EAN é lido como texto: o zero à esquerda fica e não aparece \".0\". Importar a planilha de novo corrige EANs gravados errado antes.",
+            "Arquivo que não é Excel, ou sem as três colunas, é recusado com aviso e nada muda.",
+        ],
+        "demo": {
+            "titulo": "Importar Produtos",
+            "chips": ["Base de Produtos (.xlsx)"],
+            "linhas": [("produtos.xlsx · SKU, EAN, FAMILIA", "Planilha", "cinza"), ("Inseridos 120 · Atualizados 35", "OK", "verde"), ("Sem EAN: 2", "Aviso", "ambar")],
+            "botao": "Importar Produtos",
+        },
+    },
+    {
+        "id": "regras",
+        "titulo": "Regras de Negócio",
+        "icone": "i-regras",
+        "url": "regras",
+        "quem": eh_administrador,
+        "historia": "Alguém pergunta por que a devolução travou ou quem pode aprovar. A resposta está nas Regras de Negócio, sempre na versão em vigor.",
+        "passos": lambda user: [
+            "Clique em Regras de Negócio no menu.",
+            "A tela principal mostra só o texto em vigor, já com tudo o que foi aprovado.",
+            "Em Versões e o que mudou em cada uma, clique numa versão.",
+            "O portal mostra o documento com as alterações marcadas, como no Word: riscado é como era, sublinhado é como ficou.",
+            "Use Só as seções alteradas para ler apenas o que mudou naquela versão.",
+        ],
+        "demo": {
+            "titulo": "Regras de Negócio",
+            "chips": ["Em vigor", "Versões"],
+            "linhas": [("Versão 9 · Correções do Dan", "Em vigor", "verde"), ("Versão 8 · Envio do XML pela loja", "Ver o que mudou", "azul"), ("Versão 7 · Convite de usuário", "", "cinza")],
+            "botao": "",
+            "dica": "clique numa versão para ver o que mudou",
+            "dica_curta": "Clique na versão",
+        },
+    },
+    {
+        "id": "cadastros",
+        "titulo": "Cadastros",
+        "icone": "i-admin",
+        "url": "admin:index",
+        "quem": _equipe,
+        "historia": "Precisa achar uma devolução antiga, conferir um produto ou acertar o cadastro de uma loja? Os Cadastros abrem a Administração do portal.",
+        "passos": lambda user: [
+            "No menu, grupo Cadastros, escolha Aprovações, Produtos, Devoluções ou Administração.",
+            "Aprovações: as demandas de aprovação de cada devolução, com filtro por status, loja e data.",
+            "Produtos: digite o EAN, o SKU ou a família e clique em Pesquisar. Filtre por ativo e família.",
+            "Devoluções: pesquise pelo código, pela nota ou pela loja e filtre por status, tipo, loja e data. Ao abrir, aparecem os itens, as notas, as decisões e o financeiro, só para consulta.",
+            "Administração: lojas (inclusive importar a planilha de lojas), usuários e grupos. Senha definida aqui é provisória: a pessoa troca no primeiro login.",
+            "Só o administrador abre os Cadastros. Outros perfis que tentarem voltam ao Início com um aviso.",
+        ],
+        "demo": {
+            "titulo": "Devoluções · Administração",
+            "chips": ["Status", "Tipo", "Loja"],
+            "linhas": [("DEVLOG-0007 · Loja Exemplo", "No financeiro", "cinza"), ("DEVENX-0005 · Loja Exemplo", "Concluída", "verde"), ("DEVLOT-0002 · Loja Exemplo", "Conferência", "azul")],
+            "botao": "Pesquisar",
+            "dica": "digite o código e clique em Pesquisar",
+            "dica_curta": "Clique em Pesquisar",
         },
     },
     {
@@ -322,10 +399,14 @@ CAPITULOS = [
             "chips": ["Senha atual", "Nova senha"],
             "linhas": [("Senha atual", "••••••••", "cinza"), ("Nova senha", "••••••••••", "cinza"), ("Repita a nova senha", "••••••••••", "cinza")],
             "botao": "Trocar senha",
-            "alvo": (82, 22),
         },
     },
 ]
+
+
+# O que a mãozinha mostra: sem dica própria, é clicar no botão da miniatura.
+for _capitulo in CAPITULOS:
+    _capitulo["demo"].setdefault("dica", f"clique em {_capitulo['demo']['botao']}")
 
 
 CAMINHO = [
@@ -349,6 +430,7 @@ def capitulos_do_usuario(user):
         passos = capitulo["passos"](user)
         if not passos:
             continue
-        lista.append({**capitulo, "passos": passos})
+        demo = capitulo.get("demo_de", lambda u: None)(user) or capitulo["demo"]
+        lista.append({**capitulo, "passos": passos, "demo": demo})
 
     return lista

@@ -71,11 +71,7 @@ Treinamento
 
             <figure class="treino-figura">
 
-                <div
-                    class="treino-tela"
-                    aria-hidden="true"
-                    style="--alvo-x: {{ ativo.demo.alvo.0 }}%; --alvo-y: {{ ativo.demo.alvo.1 }}%;"
-                >
+                <div class="treino-tela" aria-hidden="true">
 
                     <div class="treino-barra"><i></i><i></i><i></i></div>
 
@@ -91,7 +87,7 @@ Treinamento
 
                             <div class="treino-topo">
                                 <strong>{{ ativo.demo.titulo }}</strong>
-                                {% if ativo.demo.botao %}<span class="treino-botao">{{ ativo.demo.botao }}</span>{% endif %}
+                                {% if ativo.demo.botao %}<span class="treino-botao treino-alvo">{{ ativo.demo.botao }}{% include "devolucoes/_treino_cursor.html" with dica=ativo.demo.dica_curta|default:ativo.demo.dica %}</span>{% endif %}
                             </div>
 
                             {% if ativo.demo.chips %}
@@ -102,10 +98,18 @@ Treinamento
 
                             <div class="treino-lista">
                                 {% for texto, tag, tom in ativo.demo.linhas %}
-                                <div class="{% if forloop.counter == 2 and not ativo.demo.botao %}treino-destaque{% endif %}">
+                                {% if forloop.counter == 2 and not ativo.demo.botao %}
+                                <div class="treino-destaque treino-alvo">
+                                    <span>{{ texto }}</span>
+                                    {% if tag %}<em class="tom-{{ tom }}">{{ tag }}</em>{% endif %}
+                                    {% include "devolucoes/_treino_cursor.html" with dica=ativo.demo.dica_curta|default:ativo.demo.dica %}
+                                </div>
+                                {% else %}
+                                <div>
                                     <span>{{ texto }}</span>
                                     {% if tag %}<em class="tom-{{ tom }}">{{ tag }}</em>{% endif %}
                                 </div>
+                                {% endif %}
                                 {% endfor %}
                             </div>
 
@@ -113,15 +117,9 @@ Treinamento
 
                     </div>
 
-                    <span class="treino-clique"></span>
-
-                    <svg class="treino-mao" viewBox="0 0 24 24">
-                        <path d="M10 9.5V4a2 2 0 0 0-4 0v10l-1.6-1.6a2 2 0 0 0-2.8 2.8l3.6 3.6C6.7 20.3 8.4 22 12 22h2a8 8 0 0 0 8-8v-3a2 2 0 0 0-4 0v-1a2 2 0 0 0-4 0V9a2 2 0 0 0-4 0Z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>
-                    </svg>
-
                 </div>
 
-                <figcaption>Exemplo ilustrativo, com dados fictícios.</figcaption>
+                <figcaption><strong>Onde clicar:</strong> {{ ativo.demo.dica }}. Exemplo ilustrativo, com dados fictícios.</figcaption>
 
             </figure>
 

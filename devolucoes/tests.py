@@ -2705,7 +2705,8 @@ class TreinamentoTests(TestCase):
             # Operador e Conferente não abrem solicitação.
             "conferente": ["inicio", "analise", "loja", "conferencia", "senha"],
             "operador": ["inicio", "analise", "loja", "xml", "divergencias", "conferencia", "financeiro", "senha"],
-            "admin": ["inicio", "solicitacao", "analise", "loja", "xml", "divergencias", "conferencia", "financeiro", "convite", "senha"],
+            "admin": ["inicio", "solicitacao", "analise", "loja", "xml", "divergencias", "conferencia", "financeiro", "convite",
+                      "produtos", "regras", "cadastros", "senha"],
         }
         for nome, telas in esperado.items():
             with self.subTest(perfil=nome):
@@ -2733,6 +2734,34 @@ class TreinamentoTests(TestCase):
         financeiro, _ = self.telas("admin", "financeiro")
         self.assertContains(financeiro, "Encontro de contas feito")
         self.assertContains(financeiro, "Aceitar com diferença")
+
+    def test_maozinha_presa_ao_alvo_em_todas_as_telas(self):
+        """A mãozinha fica dentro do botão (ou da linha) que mostra: chega
+        nele em qualquer largura, sem posição fixa em porcentagem."""
+        import re
+        for nome in ("loja", "operador", "conferente", "admin"):
+            _, telas = self.telas(nome)
+            for tela in telas:
+                with self.subTest(perfil=nome, tela=tela):
+                    html = self.telas(nome, tela)[0].content.decode()
+                    figura = html.split('class="treino-figura"')[1].split("</figure>")[0]
+                    self.assertEqual(figura.count('class="treino-cursor"'), 1)
+                    self.assertEqual(len(re.findall(r'class="[^"]*treino-alvo', figura)), 1)
+                    alvo = figura.split("treino-alvo", 1)[1]
+                    self.assertIn('class="treino-cursor"', alvo)
+                    self.assertRegex(figura, r'class="treino-dica">Clique ')
+                    self.assertIn("Onde clicar:", figura)
+                    self.assertNotIn("--alvo-x", html)
+
+    def test_capitulos_do_administrador(self):
+        for tela, texto in (("produtos", "Clique em Importar Produtos"),
+                            ("regras", "riscado é como era"),
+                            ("cadastros", "Pesquisar")):
+            with self.subTest(tela=tela):
+                self.assertContains(self.telas("admin", tela)[0], texto)
+        _, telas = self.telas("operador")
+        self.assertNotIn("cadastros", telas)
+        self.assertNotIn("regras", telas)
 
     def test_treinamento_explica_as_correcoes_de_dezembro(self):
         conferente, _ = self.telas("conferente", "conferencia")
