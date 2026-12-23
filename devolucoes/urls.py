@@ -89,6 +89,12 @@ urlpatterns = [
     ),
 
     path(
+        "devolucoes/<int:devolucao_id>/aceitar-nota/",
+        views_financeiro.aceitar_nota_com_diferenca_view,
+        name="aceitar_nota_com_diferenca"
+    ),
+
+    path(
         "devolucoes/<int:devolucao_id>/ajustes-fiscais/",
         views_financeiro.decidir_ajuste_view,
         name="decidir_ajuste"

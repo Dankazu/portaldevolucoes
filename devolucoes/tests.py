@@ -2732,6 +2732,7 @@ class TreinamentoTests(TestCase):
         self.assertNotContains(financeiro, "Encontro de contas feito")
         financeiro, _ = self.telas("admin", "financeiro")
         self.assertContains(financeiro, "Encontro de contas feito")
+        self.assertContains(financeiro, "Aceitar com diferença")
 
     def test_treinamento_explica_as_correcoes_de_dezembro(self):
         conferente, _ = self.telas("conferente", "conferencia")
@@ -3054,3 +3055,122 @@ class SoALojaAbreSolicitacaoTests(FluxoBase):
             "loja": self.loja.id, "motivo": "ENXOVAL", "observacao": "",
         })
         self.assertEqual(SolicitacaoDevolucao.objects.count(), 1)
+
+
+@override_settings(STORAGES=STORAGES_TESTE, AVISOS_EMAIL_SENHA="")
+class NotaQueNaoBateTests(EtapaFinanceiroTests):
+    """Item 5 (opção do Dan): a nota só libera se bater, SKU a SKU, com a
+    diferença da conferência. Se não bater, o Operador pode aceitar mesmo
+    assim, com justificativa (o PDV não tem controle de estoque)."""
+
+    # Aprovada: SKU1 x2, SKU2 x2, SKU3 x3. XML: SKU1 x2, SKU2 x2.
+
+    def aceitar(self, justificativa="Sem lastro fiscal no PDV", usuario=None):
+        if usuario:
+            self.client.force_login(usuario)
+        resposta = self.client.post(
+            reverse("aceitar_nota_com_diferenca", args=[self.devolucao.id]),
+            {"justificativa": justificativa}, follow=True,
+        )
+        self.devolucao.refresh_from_db()
+        return resposta
+
+    def falta_um_do_sku2(self):
+        self.assertEqual(self.concluir_com(sku1=2, sku2=1), "AG_DECISAO_AJUSTE")
+        self.decidir("sim")
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
+
+    def test_nota_da_bsg_com_outro_produto_nao_libera(self):
+        self.falta_um_do_sku2()
+        resposta = self.nota_bsg(itens=(("84263701", 50),), numero="777")
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
+        self.assertContains(resposta, "não bate com o que faltou")
+        self.assertContains(resposta, "84263702: faltou 1, nota da BSG com 0")
+        self.assertContains(resposta, "84263701: faltou 0, nota da BSG com 50")
+        self.assertContains(resposta, "Aceitar com diferença")
+
+    def test_nota_da_bsg_com_quantidade_errada_nao_libera(self):
+        self.falta_um_do_sku2()
+        self.nota_bsg(itens=(("84263702", 3),), numero="778")
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
+
+    def test_nota_da_bsg_que_bate_libera(self):
+        self.falta_um_do_sku2()
+        self.nota_bsg(itens=(("84263702", 1),))
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+
+    def test_duas_notas_da_bsg_somam(self):
+        self.assertEqual(self.concluir_com(sku1=2), "AG_DECISAO_AJUSTE")   # falta SKU2 x2
+        self.decidir("sim")
+        self.nota_bsg(itens=(("84263702", 1),), numero="501")
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
+        self.nota_bsg(itens=(("84263702", 1),), numero="502")
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+
+    def test_operador_aceita_com_justificativa_e_vai_no_aviso(self):
+        from django.core import mail
+
+        self.falta_um_do_sku2()
+        self.nota_bsg(itens=(("84263701", 50),), numero="777")
+        resposta = self.aceitar(justificativa="   ")
+        self.assertContains(resposta, "Escreva a justificativa")
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
+
+        resposta = self.aceitar()
+        self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+        self.assertContains(resposta, "Nota aceita com diferença")
+        self.assertContains(resposta, "Sem lastro fiscal no PDV")
+        self.assertNotContains(resposta, "Aceitar com diferença</button>")
+
+        with self.settings(AVISOS_EMAIL_SENHA="x", FINANCEIRO_AVISO_PARA=["dan@x.com"]):
+            self.enviar()
+        self.assertEqual(self.devolucao.status, "NO_FINANCEIRO")
+        self.assertIn("Justificativa: Sem lastro fiscal no PDV", mail.outbox[0].body)
+
+    def test_aceite_deixa_de_valer_se_a_situacao_mudar(self):
+        self.falta_um_do_sku2()
+        self.nota_bsg(itens=(("84263701", 50),), numero="777")
+        self.aceitar()
+        self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+        # Recontagem: agora falta também do SKU1. O aceite era de outra situação.
+        caixa = self.devolucao.conferencia.volumes.first()
+        self.client.post(self.url("ajustar_conferencia"), {
+            "caixa": caixa.id, "ean": self.EAN[1], "quantidade": 1, "motivo": "Recontagem",
+        })
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
+
+    def test_complementar_que_nao_bate_pode_ser_aceita(self):
+        self.assertEqual(self.concluir_com(sku1=2, sku2=3), "AG_DECISAO_AJUSTE")   # sobra SKU2 x1
+        self.decidir("sim")
+        self.assertEqual(self.devolucao.status, "AG_NOTA_COMPLEMENTAR")
+        tela = self.tela()
+        self.assertNotContains(tela, "Aceitar com diferença")   # nenhuma nota chegou ainda
+        self.importar(self.devolucao, nota([("84263701", 1)], "88"),
+                      modo="COMPLEMENTAR", justificativa="complementar")
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "AG_NOTA_COMPLEMENTAR")
+        tela = self.tela()
+        self.assertContains(tela, "84263702: 1 peça(s) a mais sem nota complementar")
+        self.aceitar()
+        self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+
+    def test_sem_nota_nao_ha_o_que_aceitar(self):
+        self.falta_um_do_sku2()
+        self.assertNotContains(self.tela(), "Aceitar com diferença")
+        resposta = self.aceitar()
+        self.assertContains(resposta, "alguma nota já chegou")
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
+
+    def test_loja_e_conferente_nao_aceitam(self):
+        self.falta_um_do_sku2()
+        self.nota_bsg(itens=(("84263701", 50),), numero="777")
+        for usuario in (self.comum, self.conferente):
+            self.aceitar(usuario=usuario)
+            self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
+        self.assertNotContains(self.tela(self.comum), "Aceitar com diferença")

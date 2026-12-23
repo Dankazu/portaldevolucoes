@@ -1433,6 +1433,42 @@ class DecisaoAjusteFiscal(models.Model):
         return f"{self.devolucao} · {'com ajustes' if self.seguir else 'sem ajustes'}"
 
 
+class AceiteNotaComDiferenca(models.Model):
+    """A nota (da BSG ou complementar) não bateu com a diferença da
+    conferência e o Operador (ou admin) aceitou mesmo assim, com
+    justificativa: o PDV não tem controle de estoque e pode faltar lastro
+    fiscal. Guarda a situação aceita (o que faltou, sobrou e o que as notas
+    da BSG cobrem): se ela mudar depois, o aceite deixa de valer."""
+
+    devolucao = models.ForeignKey(
+        Devolucao,
+        on_delete=models.CASCADE,
+        related_name="aceites_nota",
+        verbose_name="devolução"
+    )
+
+    situacao = models.JSONField(default=dict, verbose_name="situação aceita")
+
+    justificativa = models.TextField(verbose_name="justificativa")
+
+    aceito_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="aceites_de_nota",
+        verbose_name="aceito por"
+    )
+
+    aceito_em = models.DateTimeField(auto_now_add=True, verbose_name="aceito em")
+
+    class Meta:
+        verbose_name = "Nota aceita com diferença"
+        verbose_name_plural = "Notas aceitas com diferença"
+        ordering = ["-aceito_em", "-id"]
+
+    def __str__(self):
+        return f"{self.devolucao} · nota aceita com diferença"
+
+
 class TentativaLogin(models.Model):
     """Erros de senha recentes, para bloquear tentativas em série.
     A chave é um código (HMAC) do usuário ou do endereço IP: o portal não

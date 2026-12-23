@@ -478,6 +478,33 @@
         </form>
         {% endif %}
 
+        {% if diferencas_notas %}
+        <div class="nota-com-diferenca">
+            <p><strong>A nota não bate com a diferença da conferência:</strong></p>
+            <ul>
+                {% for linha in diferencas_notas %}
+                <li>{{ linha.sku }}: {{ linha.texto }}</li>
+                {% endfor %}
+            </ul>
+            {% if pode_enviar_financeiro %}
+            <form class="form-aceite-nota" method="post" action="{% url 'aceitar_nota_com_diferenca' devolucao.id %}">
+                {% csrf_token %}
+                <label for="justificativa_aceite">Aceitar mesmo assim (o PDV não tem controle de estoque e pode faltar lastro fiscal). Justificativa:</label>
+                <textarea name="justificativa" id="justificativa_aceite" rows="2" maxlength="2000" required></textarea>
+                <button class="btn" type="submit">Aceitar com diferença</button>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if aceite_nota %}
+        <p>
+            <strong>Nota aceita com diferença:</strong>
+            {{ aceite_nota.aceito_em|date:"d/m/Y H:i" }} · {{ aceite_nota.aceito_por.get_full_name|default:aceite_nota.aceito_por.username }}
+            · {{ aceite_nota.justificativa }}
+        </p>
+        {% endif %}
+
         {% if notas_bsg %}
         <p><strong>Notas da BSG:</strong></p>
         <ul>

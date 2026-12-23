@@ -90,6 +90,8 @@ def _passos_financeiro(user):
         "Conferência sem divergência: a devolução já fica pronta para o financeiro.",
         "Com divergência, a devolução pede uma decisão: clique em Seguir com os ajustes ou em Não seguir: direto ao financeiro (escreva o motivo).",
         "Seguindo com os ajustes: se sobrou peça, a loja envia a nota complementar pelo portal; se faltou, anexe a nota da BSG em Anexar nota da BSG.",
+        "A nota só libera a devolução se bater, SKU a SKU, com o que faltou ou sobrou (a nota da BSG pode vir em mais de uma; vale a soma).",
+        "Não bateu? O quadro Financeiro lista as diferenças. Se estiver certo (o PDV não tem controle de estoque e pode faltar lastro fiscal), escreva a justificativa e clique em Aceitar com diferença. A justificativa vai no aviso ao financeiro.",
         "Com tudo em ordem, clique em Enviar ao financeiro. O contas a receber recebe um e-mail com o resumo.",
         "A decisão pode ser mudada até o envio. Depois de enviada, a devolução não volta atrás.",
     ]

@@ -18,6 +18,7 @@ from .acesso import (
 from .models import NotaBSG
 from .services.financeiro import (
     ErroFinanceiro,
+    aceitar_nota_com_diferenca,
     anexar_nota_bsg,
     concluir_encontro_de_contas,
     decidir_ajuste,
@@ -67,6 +68,13 @@ def anexar_nota_bsg_view(request, devolucao_id):
                 f"Nota da BSG {nota.numero_nf} anexada ({nota.pecas} peça{'s' if nota.pecas != 1 else ''}). "
                 f"Status: {devolucao.get_status_display()}."
             )
+            if devolucao.status == "AG_NOTA_BSG":
+                messages.warning(
+                    request,
+                    "A nota da BSG não bate com o que faltou na conferência. Confira as "
+                    "diferenças no quadro Financeiro: se estiver certo, aceite mesmo assim, "
+                    "com justificativa."
+                )
 
     return redirect("visualizar_devolucao", devolucao_id=devolucao.id)
 
@@ -83,6 +91,27 @@ def baixar_nota_bsg(request, nota_id):
     resposta = HttpResponse(nota.conteudo, content_type="application/xml; charset=utf-8")
     resposta["Content-Disposition"] = f'attachment; filename="{nome}"'
     return resposta
+
+
+@require_POST
+@somente_quem_envia
+def aceitar_nota_com_diferenca_view(request, devolucao_id):
+    """A nota não bateu: o Operador aceita mesmo assim, com justificativa."""
+
+    devolucao = _devolucao(request, devolucao_id)
+
+    try:
+        aceitar_nota_com_diferenca(devolucao, request.user, request.POST.get("justificativa", ""))
+    except ErroFinanceiro as erro:
+        messages.error(request, str(erro))
+    else:
+        devolucao.refresh_from_db()
+        messages.success(
+            request,
+            f"Nota aceita com diferença. Status: {devolucao.get_status_display()}."
+        )
+
+    return redirect("visualizar_devolucao", devolucao_id=devolucao.id)
 
 
 @require_POST

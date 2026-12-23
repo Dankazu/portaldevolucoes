@@ -23,6 +23,7 @@ from .models import (
     NotaXML,
     NotaBSG,
     DecisaoAjusteFiscal,
+    AceiteNotaComDiferenca,
     EtapaFinanceira,
     ItemDevolucao,
     ItemXMLOrigem,
@@ -310,6 +311,12 @@ class DecisaoAjusteFiscalInline(SomenteLeituraInline):
     readonly_fields = fields
 
 
+class AceiteNotaComDiferencaInline(SomenteLeituraInline):
+    model = AceiteNotaComDiferenca
+    fields = ("aceito_em", "aceito_por", "justificativa")
+    readonly_fields = fields
+
+
 class EtapaFinanceiraInline(SomenteLeituraInline):
     model = EtapaFinanceira
     fields = (
@@ -355,6 +362,7 @@ class DevolucaoAdmin(PadraoAdmin):
         NotaXMLInline,
         NotaBSGInline,
         DecisaoAjusteFiscalInline,
+        AceiteNotaComDiferencaInline,
         EtapaFinanceiraInline,
     ]
 

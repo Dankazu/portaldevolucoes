@@ -28,7 +28,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from devolucoes.models import (
+    AceiteNotaComDiferenca,
     ConferenciaFisica,
+    ImportacaoXML,
     DecisaoAjusteFiscal,
     Devolucao,
     EtapaFinanceira,
@@ -57,9 +59,20 @@ def _conferencia_concluida(devolucao):
     return ConferenciaFisica.objects.filter(devolucao=devolucao, status="CONCLUIDA").first()
 
 
-def pendencias(devolucao):
-    """Peças a mais e a menos na conferência concluída, ou None sem ela."""
+def _somar(destino, chave, quantidade):
+    if quantidade:
+        destino[chave] = destino.get(chave, 0) + quantidade
 
+
+def pendencias(devolucao):
+    """Peças a mais e a menos na conferência concluída, ou None sem ela.
+
+    Também por SKU (EAN, quando não cadastrado): o que faltou, o que sobrou
+    e o que as notas da BSG cobrem. A nota da BSG só resolve a falta se a
+    soma das notas bater, SKU a SKU, com o que faltou.
+    """
+
+    from .comparador import normalizar_sku
     from .conferencia import linhas_da_conferencia
 
     conferencia = _conferencia_concluida(devolucao)
@@ -67,19 +80,133 @@ def pendencias(devolucao):
     if conferencia is None:
         return None
 
-    falta = sobra = 0
+    faltas, sobras, bsg = {}, {}, {}
 
     for linha in linhas_da_conferencia(conferencia):
+        chave = linha["sku"] or f"EAN {linha['ean']}"
         if linha["resultado"] == "FALTA":
-            falta += -linha["diferenca"]
+            _somar(faltas, chave, -linha["diferenca"])
         elif linha["resultado"] in ("SOBRA", "NAO_FATURADO", "NAO_IDENTIFICADO"):
-            sobra += linha["diferenca"]
+            _somar(sobras, chave, linha["diferenca"])
+
+    notas_bsg = list(NotaBSG.objects.filter(devolucao=devolucao).only("itens"))
+
+    for nota in notas_bsg:
+        for item in nota.itens:
+            _somar(bsg, normalizar_sku(str(item.get("sku", ""))), int(item.get("quantidade") or 0))
 
     return {
-        "falta": falta,
-        "sobra": sobra,
-        "tem_nota_bsg": NotaBSG.objects.filter(devolucao=devolucao).exists(),
+        "falta": sum(faltas.values()),
+        "sobra": sum(sobras.values()),
+        "tem_nota_bsg": bool(notas_bsg),
+        "bsg_bate": bsg == faltas,
+        # O que o aceite guarda: se mudar, o aceite deixa de valer.
+        "situacao": {
+            "faltas": dict(sorted(faltas.items())),
+            "sobras": dict(sorted(sobras.items())),
+            "bsg": dict(sorted(bsg.items())),
+        },
     }
+
+
+def diferencas_das_notas(devolucao, p=None):
+    """Linhas para a tela: o que a etapa espera e o que as notas trouxeram,
+    só onde não bate. Vazio quando não há nada pendente."""
+
+    p = p if p is not None else pendencias(devolucao)
+
+    if p is None:
+        return []
+
+    situacao = p["situacao"]
+    linhas = []
+
+    if devolucao.status == "AG_NOTA_COMPLEMENTAR":
+        for chave, quantidade in situacao["sobras"].items():
+            linhas.append({"sku": chave, "esperado": quantidade, "na_nota": 0,
+                           "texto": f"{quantidade} peça(s) a mais sem nota complementar"})
+
+    elif devolucao.status == "AG_NOTA_BSG":
+        for chave in sorted(set(situacao["faltas"]) | set(situacao["bsg"])):
+            faltou = situacao["faltas"].get(chave, 0)
+            na_nota = situacao["bsg"].get(chave, 0)
+            if faltou != na_nota:
+                linhas.append({"sku": chave, "esperado": faltou, "na_nota": na_nota,
+                               "texto": f"faltou {faltou}, nota da BSG com {na_nota}"})
+
+    return linhas
+
+
+def aceite_vigente(devolucao, p=None):
+    """O aceite mais recente, se a situação ainda é a mesma que foi aceita."""
+
+    p = p if p is not None else pendencias(devolucao)
+
+    if p is None:
+        return None
+
+    aceite = (
+        AceiteNotaComDiferenca.objects
+        .select_related("aceito_por")
+        .filter(devolucao=devolucao)
+        .first()
+    )
+
+    if aceite is not None and aceite.situacao == p["situacao"]:
+        return aceite
+
+    return None
+
+
+def recebeu_nota_de_ajuste(devolucao):
+    """Já chegou nota de ajuste (da BSG ou complementar) para aceitar?"""
+
+    return (
+        NotaBSG.objects.filter(devolucao=devolucao).exists()
+        or ImportacaoXML.objects.filter(
+            devolucao=devolucao, modo=ImportacaoXML.COMPLEMENTAR
+        ).exists()
+    )
+
+
+def pode_aceitar_com_diferenca(devolucao):
+    return (
+        devolucao.status in ("AG_NOTA_BSG", "AG_NOTA_COMPLEMENTAR")
+        and recebeu_nota_de_ajuste(devolucao)
+    )
+
+
+def aceitar_nota_com_diferenca(devolucao, usuario, justificativa):
+    """Opção do Dan: a nota não bateu e o Operador aceita mesmo assim,
+    com justificativa. A devolução fica pronta para o financeiro."""
+
+    justificativa = (justificativa or "").strip()
+
+    if not justificativa:
+        raise ErroFinanceiro("Escreva a justificativa para aceitar a nota com diferença.")
+
+    with transaction.atomic():
+
+        devolucao = Devolucao.objects.select_for_update().get(id=devolucao.id)
+
+        if not pode_aceitar_com_diferenca(devolucao):
+            raise ErroFinanceiro(
+                "Só dá para aceitar com diferença quando a devolução espera a nota "
+                "complementar ou a da BSG e alguma nota já chegou."
+            )
+
+        p = pendencias(devolucao)
+
+        aceite = AceiteNotaComDiferenca.objects.create(
+            devolucao=devolucao,
+            situacao=p["situacao"],
+            justificativa=justificativa[:2000],
+            aceito_por=usuario,
+        )
+
+        atualizar_status(devolucao)
+
+    return aceite
 
 
 def decisao_atual(devolucao):
@@ -144,9 +271,14 @@ def status_esperado(devolucao):
         return "AG_DECISAO_AJUSTE"
     if not decisao.seguir:
         return "PRONTA_FINANCEIRO"
+
+    pendente = p["sobra"] or (p["falta"] and not p["bsg_bate"])
+
+    if pendente and aceite_vigente(devolucao, p) is not None:
+        return "PRONTA_FINANCEIRO"
     if p["sobra"]:
         return "AG_NOTA_COMPLEMENTAR"
-    if p["falta"] and not p["tem_nota_bsg"]:
+    if p["falta"] and not p["bsg_bate"]:
         return "AG_NOTA_BSG"
     return "PRONTA_FINANCEIRO"
 
@@ -259,6 +391,15 @@ def _avisar(devolucao_id, enviada_por):
         ]
         if decisao.observacao:
             linhas.append(f"Motivo: {decisao.observacao}")
+
+    aceite = aceite_vigente(devolucao)
+
+    if aceite is not None and decisao is not None and decisao.seguir:
+        quem = aceite.aceito_por.get_full_name() or aceite.aceito_por.username
+        linhas += [
+            f"Nota aceita com diferença por {quem}.",
+            f"Justificativa: {aceite.justificativa}",
+        ]
 
     if endereco:
         linhas += ["", f"Fila do financeiro: {endereco}/financeiro/"]

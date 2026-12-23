@@ -1230,7 +1230,14 @@ def _contexto_financeiro(devolucao, usuario):
         return {}
 
     from .models import EtapaFinanceira
-    from .services.financeiro import DEPOIS_DO_ENVIO, ETAPA_POS_CONFERENCIA, pendencias
+    from .services.financeiro import (
+        DEPOIS_DO_ENVIO,
+        ETAPA_POS_CONFERENCIA,
+        aceite_vigente,
+        diferencas_das_notas,
+        pendencias,
+        pode_aceitar_com_diferenca,
+    )
 
     if devolucao.status not in ETAPA_POS_CONFERENCIA + DEPOIS_DO_ENVIO:
         return {}
@@ -1247,6 +1254,11 @@ def _contexto_financeiro(devolucao, usuario):
     return {
         "etapa_financeira": True,
         "pendencia": p,
+        "aceite_nota": aceite_vigente(devolucao, p) if p else None,
+        "diferencas_notas": (
+            diferencas_das_notas(devolucao, p)
+            if p and pode_aceitar_com_diferenca(devolucao) else []
+        ),
         "decisao_ajuste": decisoes[0] if decisoes else None,
         "decisoes_anteriores": decisoes[1:],
         "notas_bsg": devolucao.notas_bsg.select_related("anexada_por"),
