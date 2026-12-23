@@ -489,7 +489,7 @@
             {% if pode_enviar_financeiro %}
             <form class="form-aceite-nota" method="post" action="{% url 'aceitar_nota_com_diferenca' devolucao.id %}">
                 {% csrf_token %}
-                <label for="justificativa_aceite">Aceitar mesmo assim (o PDV não tem controle de estoque e pode faltar lastro fiscal). Justificativa:</label>
+                <label for="justificativa_aceite">Aceitar mesmo assim (não temos controle do banco de dados do PDV; pode haver diferença por falta de lastro fiscal no PDV). Justificativa:</label>
                 <textarea name="justificativa" id="justificativa_aceite" rows="2" maxlength="2000" required></textarea>
                 <button class="btn" type="submit">Aceitar com diferença</button>
             </form>

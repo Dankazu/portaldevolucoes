@@ -3061,7 +3061,7 @@ class SoALojaAbreSolicitacaoTests(FluxoBase):
 class NotaQueNaoBateTests(EtapaFinanceiroTests):
     """Item 5 (opção do Dan): a nota só libera se bater, SKU a SKU, com a
     diferença da conferência. Se não bater, o Operador pode aceitar mesmo
-    assim, com justificativa (o PDV não tem controle de estoque)."""
+    assim, com justificativa (não há controle do banco de dados do PDV)."""
 
     # Aprovada: SKU1 x2, SKU2 x2, SKU3 x3. XML: SKU1 x2, SKU2 x2.
 

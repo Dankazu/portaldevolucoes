@@ -1436,7 +1436,7 @@ class DecisaoAjusteFiscal(models.Model):
 class AceiteNotaComDiferenca(models.Model):
     """A nota (da BSG ou complementar) não bateu com a diferença da
     conferência e o Operador (ou admin) aceitou mesmo assim, com
-    justificativa: o PDV não tem controle de estoque e pode faltar lastro
+    justificativa: não há controle do banco de dados do PDV e pode faltar lastro
     fiscal. Guarda a situação aceita (o que faltou, sobrou e o que as notas
     da BSG cobrem): se ela mudar depois, o aceite deixa de valer."""
 
