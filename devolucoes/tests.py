@@ -452,6 +452,7 @@ class RegrasTests(TestCase):
         self.assertNotContains(vigor, "<ins>")
         self.assertNotContains(vigor, "Prazo de 10")
         self.assertContains(vigor, "Versões e o que mudou em cada uma (2)")
+        self.assertNotContains(vigor, reverse("nova_versao_regras"))
         primeira = self.client.get(reverse("regras_versao", args=[1]))
         self.assertContains(primeira, "Primeira versão")
         self.assertContains(primeira, "Prazo de 10 dias")
