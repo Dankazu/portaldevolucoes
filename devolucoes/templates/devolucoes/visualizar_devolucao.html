@@ -155,9 +155,21 @@
                 {% endif %}
 
             </div>
+            {% elif xml_da_loja %}
+            <div class="acoes">
+                <a class="btn" href="{% url 'enviar_xml_loja' devolucao.id %}">
+                    {% if xml_da_loja == "COMPLEMENTAR" %}Enviar nota complementar{% else %}Enviar XML da nota{% endif %}
+                </a>
+            </div>
             {% endif %}
 
         </div>
+
+        {% if xml_da_loja == "INICIAL" %}
+        <p class="aviso-loja">Envie aqui o XML da nota fiscal desta devolução. Não precisa mais mandar por e-mail.</p>
+        {% elif xml_da_loja == "COMPLEMENTAR" %}
+        <p class="aviso-loja">O CD recebeu peças a mais do que a nota. Envie aqui o XML da nota complementar.</p>
+        {% endif %}
 
         <p>
             <strong>Itens XML registrados:</strong>

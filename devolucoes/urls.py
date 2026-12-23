@@ -3,7 +3,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth.decorators import login_not_required
 
-from . import views, views_conferencia, views_convites, views_financeiro, views_privacidade, views_regras, views_senha, views_treinamento
+from . import views, views_conferencia, views_convites, views_financeiro, views_privacidade, views_regras, views_senha, views_treinamento, views_xml_loja
 
 
 urlpatterns = [
@@ -12,6 +12,12 @@ urlpatterns = [
         "privacidade/",
         views_privacidade.aviso_de_privacidade,
         name="privacidade"
+    ),
+
+    path(
+        "devolucoes/<int:devolucao_id>/enviar-xml/",
+        views_xml_loja.enviar_xml_loja,
+        name="enviar_xml_loja"
     ),
 
     path(

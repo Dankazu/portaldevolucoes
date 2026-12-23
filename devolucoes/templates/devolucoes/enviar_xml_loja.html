@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Enviar XML · {{ devolucao.codigo_processo }}
+{% endblock %}
+
+{% block content %}
+
+<a class="voltar" href="{% url 'visualizar_devolucao' devolucao.id %}">← Devolução {{ devolucao.codigo_processo }}</a>
+
+<div class="card">
+
+    <div class="page-title">
+
+        <h1>{% if complementar %}Enviar nota complementar{% else %}Enviar XML da nota{% endif %}</h1>
+
+        <p>
+            {% if complementar %}
+            O CD recebeu peças a mais do que a nota da devolução {{ devolucao.codigo_processo }}.
+            Envie o XML da nota complementar dessas peças.
+            {% else %}
+            Envie o XML da nota fiscal da devolução {{ devolucao.codigo_processo }}.
+            Não precisa mais mandar por e-mail: o escritório recebe por aqui.
+            {% endif %}
+        </p>
+
+    </div>
+
+    <form method="post" enctype="multipart/form-data">
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <div class="acoes">
+
+            <button class="btn" type="submit">Enviar</button>
+
+            <a class="btn btn-secundario" href="{% url 'visualizar_devolucao' devolucao.id %}">Cancelar</a>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

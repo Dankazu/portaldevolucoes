@@ -42,6 +42,7 @@ from .acesso import (
     sem_loja,
     solicitacoes_visiveis,
     ve_todas_as_lojas,
+    xml_que_a_loja_pode_enviar,
 )
 
 from .services.importar_produtos import (
@@ -1170,6 +1171,7 @@ def visualizar_devolucao(
             "devolucao": devolucao,
             "itens": itens,
             "xmls": xmls,
+            "xml_da_loja": xml_que_a_loja_pode_enviar(request.user, devolucao),
             "importacoes_xml": (
                 devolucao.importacoes_xml
                 .select_related("importado_por")

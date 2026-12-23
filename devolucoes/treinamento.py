@@ -6,7 +6,9 @@ onde clicar. Nenhum dado real aparece aqui.
 """
 
 from .acesso import (
+    PerfilUsuario,
     eh_administrador,
+    papel_do_usuario,
     pode_conferir_fisico,
     pode_decidir,
     pode_tratar_xml,
@@ -17,6 +19,10 @@ from .acesso import (
 
 def _todos(user):
     return True
+
+
+def _loja(user):
+    return papel_do_usuario(user) == PerfilUsuario.LOJA
 
 
 def _passos_analise(user):
@@ -158,6 +164,29 @@ CAPITULOS = [
         },
     },
     {
+        "id": "xml_loja",
+        "titulo": "Enviar XML da nota",
+        "icone": "i-importar",
+        "url": "minha_loja",
+        "quem": _loja,
+        "historia": "A solicitação foi aprovada e virou devolução. Antes, o XML da nota ia por e-mail; agora a loja anexa o arquivo direto na devolução.",
+        "passos": lambda user: [
+            "Em Minha loja, clique no código da devolução (DEVLOG, DEVENX ou DEVLOT).",
+            "No quadro XMLs Importados, clique em Enviar XML da nota.",
+            "Escolha o arquivo .xml da nota fiscal (pode ser mais de um), escreva uma observação se quiser e clique em Enviar.",
+            "Pronto: o escritório recebe e confere a nota com os produtos. Não precisa mandar por e-mail.",
+            "Se o CD receber peças a mais do que a nota, a devolução mostra Enviar nota complementar: envie o XML dessa nota do mesmo jeito.",
+            "Depois que a nota está na devolução, só o escritório pode trocá-la. Se precisar, fale com o escritório.",
+        ],
+        "demo": {
+            "titulo": "DEVLOG-0007 · XMLs Importados",
+            "chips": ["Itens", "XMLs importados"],
+            "linhas": [("Envie aqui o XML da nota fiscal", "", "cinza"), ("nota-000123.xml", "Enviado", "verde"), ("Itens XML registrados", "3", "cinza")],
+            "botao": "Enviar XML da nota",
+            "alvo": (80, 22),
+        },
+    },
+    {
         "id": "xml",
         "titulo": "Devolução e XML",
         "icone": "i-importar",
@@ -166,7 +195,7 @@ CAPITULOS = [
         "historia": "A solicitação foi aprovada e virou devolução. Chegou a nota fiscal: é hora de ligar o XML à devolução e ver se bate com o que foi pedido.",
         "passos": lambda user: [
             "Abra a devolução (por Todas as lojas ou pelo código).",
-            "Clique em Importar XML e envie o arquivo da nota. Pode ser mais de uma nota.",
+            "A loja já envia o XML da nota pela própria devolução. Se precisar, clique em Importar XML e envie você mesmo (pode ser mais de uma nota).",
             "Clique em Validar XML: o portal compara a nota com os produtos aprovados.",
             "Em Solicitado × fiscal × físico, veja lado a lado o que foi pedido, o que está na nota e o que o CD recebeu.",
             "Se a loja devolveu a mais do que faturou, importe a nota complementar em Importar XML → Nota complementar.",
@@ -283,7 +312,7 @@ CAPITULOS = [
 CAMINHO = [
     ("i-nova", "A loja abre a solicitação, bipa as peças e anexa as fotos."),
     ("i-analise", "O escritório analisa e aprova: a devolução é gerada."),
-    ("i-importar", "O XML da nota é importado e comparado com o pedido."),
+    ("i-importar", "A loja envia o XML da nota pelo portal e o escritório compara com o pedido."),
     ("i-aprovacao", "O CD confere as caixas peça por peça."),
     ("i-divergencia", "Faltou ou sobrou? Decide-se sobre as notas de ajuste."),
     ("i-analise", "O financeiro faz o encontro de contas e a devolução é concluída."),

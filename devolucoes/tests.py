@@ -11,6 +11,7 @@ from PIL import Image
 
 from .models import (
     Devolucao,
+    ImportacaoXML,
     ItemXMLOrigem,
     Loja,
     PerfilUsuario,
@@ -2691,7 +2692,7 @@ class TreinamentoTests(TestCase):
         resposta = self.client.get(reverse("treinamento") + (f"?tela={tela}" if tela else ""))
         self.assertEqual(resposta.status_code, 200)
         indice = resposta.content.decode().split('class="treino-indice"')[1].split("</nav>")[0]
-        return resposta, re.findall(r'\?tela=([a-z]+)', indice)
+        return resposta, re.findall(r'\?tela=([a-z_]+)', indice)
 
     def test_exige_login(self):
         resposta = self.client.get(reverse("treinamento"))
@@ -2699,7 +2700,7 @@ class TreinamentoTests(TestCase):
 
     def test_cada_perfil_ve_so_as_suas_telas(self):
         esperado = {
-            "loja": ["inicio", "solicitacao", "analise", "loja", "senha"],
+            "loja": ["inicio", "solicitacao", "analise", "loja", "xml_loja", "senha"],
             "conferente": ["inicio", "solicitacao", "analise", "loja", "conferencia", "senha"],
             "operador": ["inicio", "solicitacao", "analise", "loja", "xml", "divergencias", "conferencia", "financeiro", "senha"],
             "admin": ["inicio", "solicitacao", "analise", "loja", "xml", "divergencias", "conferencia", "financeiro", "convite", "senha"],
@@ -2736,3 +2737,94 @@ class TreinamentoTests(TestCase):
         self.assertContains(resposta, f'href="{reverse("treinamento")}"')
         self.assertContains(resposta, "Exemplo ilustrativo, com dados fictícios")
         self.assertContains(resposta, "Solicitações em Análise →")
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class XMLPelaLojaTests(TestCase):
+
+    def setUp(self):
+        from django.utils import timezone
+        self.loja = Loja.objects.create(numero_loja="1", nome_loja="Loja 1")
+        self.outra = Loja.objects.create(numero_loja="2", nome_loja="Loja 2")
+        self.usuario = User.objects.create_user("loja1", password="x", last_login=timezone.now())
+        PerfilUsuario.objects.create(usuario=self.usuario, papel="LOJA", loja=self.loja)
+        self.admin = User.objects.create_superuser("chefe", password="x")
+        self.devolucao = Devolucao.objects.create(
+            loja=self.loja, codigo_processo="DEVLOG-0001", data_solicitacao="2026-12-22",
+            criado_por=self.admin, status="REGISTRADA",
+        )
+        self.de_outra = Devolucao.objects.create(
+            loja=self.outra, codigo_processo="DEVLOG-0002", data_solicitacao="2026-12-22",
+            criado_por=self.admin, status="REGISTRADA",
+        )
+        self.client.force_login(self.usuario)
+
+    def enviar(self, devolucao, arquivo, **extra):
+        return self.client.post(
+            reverse("enviar_xml_loja", args=[devolucao.id]),
+            {"arquivos_xml": arquivo, **extra}, follow=True,
+        )
+
+    def test_loja_envia_o_primeiro_xml_da_sua_devolucao(self):
+        tela = self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
+        self.assertContains(tela, "Enviar XML da nota")
+        self.assertContains(tela, "Não precisa mais mandar por e-mail")
+        self.assertNotContains(tela, "Validar XML")
+        self.assertNotContains(tela, reverse("importar_xml_devolucao", args=[self.devolucao.id]))
+        resposta = self.enviar(self.devolucao, nota([("84263701", 2)]))
+        self.assertContains(resposta, "XML recebido")
+        self.assertEqual(ItemXMLOrigem.objects.filter(devolucao=self.devolucao).count(), 1)
+        importacao = ImportacaoXML.objects.get(devolucao=self.devolucao)
+        self.assertEqual((importacao.modo, importacao.importado_por), ("INICIAL", self.usuario))
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "VALIDACAO_XML")
+        # Já tem nota: trocar fica com o escritório.
+        self.assertNotContains(resposta, "Enviar XML da nota")
+        de_novo = self.enviar(self.devolucao, nota([("84263701", 5)], numero="11"))
+        self.assertContains(de_novo, "não está esperando XML da loja")
+        self.assertEqual(ImportacaoXML.objects.filter(devolucao=self.devolucao).count(), 1)
+
+    def test_loja_nao_envia_para_outra_loja(self):
+        resposta = self.client.post(
+            reverse("enviar_xml_loja", args=[self.de_outra.id]),
+            {"arquivos_xml": nota([("84263701", 2)])},
+        )
+        self.assertEqual(resposta.status_code, 404)
+        self.assertFalse(ItemXMLOrigem.objects.filter(devolucao=self.de_outra).exists())
+
+    def test_xml_invalido_nao_grava(self):
+        resposta = self.enviar(self.devolucao, SimpleUploadedFile("x.xml", b"nada"))
+        self.assertNotContains(resposta, "XML recebido")
+        self.assertFalse(ItemXMLOrigem.objects.filter(devolucao=self.devolucao).exists())
+
+    def test_nota_complementar_quando_o_portal_pede(self):
+        self.enviar(self.devolucao, nota([("84263701", 2)]))
+        Devolucao.objects.filter(id=self.devolucao.id).update(status="AG_NOTA_COMPLEMENTAR")
+        tela = self.client.get(reverse("visualizar_devolucao", args=[self.devolucao.id]))
+        self.assertContains(tela, "Enviar nota complementar")
+        resposta = self.enviar(self.devolucao, nota([("84263701", 1)], numero="12"), observacao="Peça a mais")
+        self.assertContains(resposta, "Nota complementar recebida")
+        complementar = ImportacaoXML.objects.get(devolucao=self.devolucao, modo="COMPLEMENTAR")
+        self.assertEqual(complementar.justificativa, "Nota complementar enviada pela loja. Peça a mais")
+
+    def test_depois_do_envio_ao_financeiro_nao_envia(self):
+        Devolucao.objects.filter(id=self.devolucao.id).update(status="NO_FINANCEIRO")
+        resposta = self.enviar(self.devolucao, nota([("84263701", 2)]))
+        self.assertContains(resposta, "não está esperando XML da loja")
+        self.assertFalse(ItemXMLOrigem.objects.filter(devolucao=self.devolucao).exists())
+
+    def test_outros_perfis_usam_a_tela_do_escritorio(self):
+        for papel in ("OPERADOR", "CONFERENTE"):
+            u = User.objects.create_user(papel.lower(), password="x")
+            PerfilUsuario.objects.create(usuario=u, papel=papel)
+            self.client.force_login(u)
+            resposta = self.enviar(self.devolucao, nota([("84263701", 2)]))
+            self.assertContains(resposta, "não está esperando XML da loja")
+        self.assertFalse(ItemXMLOrigem.objects.filter(devolucao=self.devolucao).exists())
+        # Validar e importar pelo escritório continuam fechados para a loja.
+        self.client.force_login(self.usuario)
+        self.client.post(reverse("validar_xml_devolucao", args=[self.devolucao.id]))
+        self.assertRedirects(
+            self.client.get(reverse("importar_xml_devolucao", args=[self.devolucao.id])),
+            reverse("home"), fetch_redirect_response=False,
+        )

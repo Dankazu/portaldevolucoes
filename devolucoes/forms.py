@@ -319,3 +319,19 @@ class ConvidarUsuarioForm(forms.Form):
             self.add_error("loja", "Escolha a loja da pessoa.")
 
         return dados
+
+
+class EnviarXMLLojaForm(forms.Form):
+    """A loja envia o XML da nota da devolução (antes ia por e-mail)."""
+
+    arquivos_xml = MultipleFileField(
+        label="XML da nota fiscal",
+        help_text="O arquivo .xml da nota. Pode escolher mais de um."
+    )
+
+    observacao = forms.CharField(
+        label="Observação (opcional)",
+        required=False,
+        max_length=2000,
+        widget=forms.Textarea(attrs={"rows": 2})
+    )

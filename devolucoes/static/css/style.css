@@ -2415,3 +2415,12 @@ dialog.confirmar::backdrop{
     }
     .treino-indice a{ flex:0 0 auto; white-space:nowrap; }
 }
+
+/* Aviso para a loja enviar o XML da devolução */
+.aviso-loja{
+    margin:0 0 12px;
+    padding:10px 12px;
+    border-left:3px solid var(--rosa);
+    background:#fff5f8;
+    font-size:14px;
+}

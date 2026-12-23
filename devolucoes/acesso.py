@@ -163,3 +163,33 @@ def contexto_acesso(request):
         "recebimento_cego": recebimento_cego(user),
         "ve_todas_as_lojas": ve_todas_as_lojas(user),
     }
+
+
+def xml_que_a_loja_pode_enviar(user, devolucao):
+    """O que o usuário de loja pode enviar de XML nesta devolução (da loja dele).
+
+    - "INICIAL": a devolução ainda não tem nota (a primeira nota da devolução);
+    - "COMPLEMENTAR": a devolução espera a nota complementar da loja;
+    - None: nada (trocar nota, validar e divergências ficam com o escritório).
+    """
+
+    from .models import ItemXMLOrigem
+
+    if papel_do_usuario(user) != PerfilUsuario.LOJA:
+        return None
+
+    loja = loja_do_usuario(user)
+
+    if loja is None or devolucao.loja_id != loja.id:
+        return None
+
+    if devolucao.status == "AG_NOTA_COMPLEMENTAR":
+        return "COMPLEMENTAR"
+
+    if devolucao.status in ("RECUSADA", "NO_FINANCEIRO", "CONCLUIDA"):
+        return None
+
+    if ItemXMLOrigem.objects.filter(devolucao=devolucao).exists():
+        return None
+
+    return "INICIAL"
