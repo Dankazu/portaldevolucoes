@@ -12,11 +12,38 @@ class EntrarView(LoginView):
 
     redirect_authenticated_user = True
 
+    def _bloquear(self, usuario, minutos):
+        self.request.session['login_bloqueado'] = minutos
+        self.request.session['login_usuario'] = usuario
+        return redirect(self.request.get_full_path())
+
+    def post(self, request, *args, **kwargs):
+        # Bloqueado por erros em série: nem confere a senha.
+        from .services.limite_login import ip_do_pedido, minutos_bloqueado
+
+        usuario = request.POST.get('username', '')[:150]
+        minutos = minutos_bloqueado(usuario, ip_do_pedido(request))
+        if minutos:
+            return self._bloquear(usuario, minutos)
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        from .services.limite_login import limpar_usuario
+
+        limpar_usuario(form.get_user().get_username())
+        return super().form_valid(form)
+
     def form_invalid(self, form):
+        from .services.limite_login import ip_do_pedido, minutos_bloqueado, registrar_falha
+
+        usuario = form.data.get('username', '')[:150]
+        ip = ip_do_pedido(self.request)
+        registrar_falha(usuario, ip)
+        minutos = minutos_bloqueado(usuario, ip)
+        if minutos:
+            return self._bloquear(usuario, minutos)
         self.request.session['login_erro'] = True
-        self.request.session['login_usuario'] = (
-            form.data.get('username', '')[:150]
-        )
+        self.request.session['login_usuario'] = usuario
         return redirect(self.request.get_full_path())
 
     def get_context_data(self, **kwargs):
@@ -25,6 +52,7 @@ class EntrarView(LoginView):
         contexto['login_erro'] = sessao.pop('login_erro', False)
         contexto['login_usuario'] = sessao.pop('login_usuario', '')
         contexto['login_aviso'] = sessao.pop('login_aviso', '')
+        contexto['login_bloqueado'] = sessao.pop('login_bloqueado', 0)
         return contexto
 
 

@@ -54,7 +54,13 @@
                 Use seu usuário e senha do portal.
             </p>
 
-            {% if login_aviso and not login_erro %}
+            {% if login_bloqueado %}
+
+                <p class="login-erro" role="alert">
+                    Muitas tentativas com senha errada. Tente de novo em {{ login_bloqueado }} minuto{{ login_bloqueado|pluralize }}.
+                </p>
+
+            {% elif login_aviso and not login_erro %}
 
                 <p class="login-aviso" role="status">{{ login_aviso }}</p>
 

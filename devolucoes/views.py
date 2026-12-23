@@ -1175,13 +1175,19 @@ def visualizar_devolucao(
                 .select_related("importado_por")
                 .prefetch_related("notas", "notas_substituidas")
             ),
-            **_contexto_financeiro(devolucao),
+            **_contexto_financeiro(devolucao, request.user),
         }
     )
 
 
-def _contexto_financeiro(devolucao):
-    """Etapa depois da conferência: pendência, notas da BSG e financeiro."""
+def _contexto_financeiro(devolucao, usuario):
+    """Etapa depois da conferência: pendência, notas da BSG e financeiro.
+    Só para o escritório: a loja não vê esse quadro."""
+
+    from .acesso import pode_enviar_financeiro
+
+    if not pode_enviar_financeiro(usuario):
+        return {}
 
     from .models import EtapaFinanceira
     from .services.financeiro import DEPOIS_DO_ENVIO, ETAPA_POS_CONFERENCIA, pendencias

@@ -1423,3 +1423,24 @@ class DecisaoAjusteFiscal(models.Model):
 
     def __str__(self):
         return f"{self.devolucao} · {'com ajustes' if self.seguir else 'sem ajustes'}"
+
+
+class TentativaLogin(models.Model):
+    """Erros de senha recentes, para bloquear tentativas em série.
+    A chave é um código (HMAC) do usuário ou do endereço IP: o portal não
+    guarda o IP nem o nome digitado. Registros antigos são apagados."""
+
+    chave = models.CharField(max_length=64, unique=True, verbose_name="chave")
+
+    falhas = models.PositiveIntegerField(default=0, verbose_name="falhas")
+
+    primeira_em = models.DateTimeField(verbose_name="primeira falha em")
+
+    bloqueado_ate = models.DateTimeField(null=True, blank=True, verbose_name="bloqueado até")
+
+    class Meta:
+        verbose_name = "Tentativa de login"
+        verbose_name_plural = "Tentativas de login"
+
+    def __str__(self):
+        return f"{self.chave[:8]}… · {self.falhas} falha(s)"

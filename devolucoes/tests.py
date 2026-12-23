@@ -2286,6 +2286,19 @@ class EtapaFinanceiroTests(ConferenciaBase):
         self.assertContains(self.decidir("nao"), "não teve divergência")
         self.assertFalse(DecisaoAjusteFiscal.objects.exists())
 
+    def test_loja_nao_ve_o_quadro_financeiro(self):
+        self.concluir_com(sku1=2, sku2=1)
+        self.decidir("nao", "Observação interna")
+        self.enviar()
+        self.client.force_login(self.admin)
+        self.client.post(reverse("encontro_de_contas", args=[self.devolucao.id]), {"valor": "99,90"})
+        tela_loja = self.tela(self.comum)
+        self.assertEqual(tela_loja.status_code, 200)
+        self.assertNotContains(tela_loja, 'id="financeiro"')
+        self.assertNotContains(tela_loja, "Observação interna")
+        self.assertNotContains(tela_loja, "99.90")
+        self.assertContains(self.tela(self.operador), 'id="financeiro"')
+
     def test_so_operador_ou_admin_decidem(self):
         from .models import DecisaoAjusteFiscal
         self.concluir_com(sku1=2, sku2=1)
@@ -2425,3 +2438,57 @@ class ProtecaoDasTabelasTests(TestCase):
                 raise AssertionError("não deveria abrir cursor")
 
         proteger_tabelas(Falsa())
+
+
+class LimiteDeLoginTests(TestCase):
+
+    def setUp(self):
+        self.usuario = User.objects.create_user("maria", password="senha-certa-123")
+
+    def entrar(self, usuario="maria", senha="errada", ip="10.0.0.1"):
+        return self.client.post(
+            reverse("login"), {"username": usuario, "password": senha},
+            follow=True, HTTP_X_FORWARDED_FOR=ip,
+        )
+
+    def test_cinco_erros_bloqueiam_o_usuario(self):
+        for _ in range(4):
+            self.assertContains(self.entrar(), "Usuário ou senha incorretos")
+        self.assertContains(self.entrar(), "Muitas tentativas")
+        # Nem a senha certa entra enquanto estiver bloqueado.
+        resposta = self.entrar(senha="senha-certa-123")
+        self.assertContains(resposta, "Muitas tentativas")
+        self.assertFalse(resposta.context["user"].is_authenticated)
+        # Outro usuário, de outro IP, segue normal.
+        User.objects.create_user("joao", password="outra-senha-123")
+        self.assertTrue(self.entrar("joao", "outra-senha-123", ip="10.0.0.2").context["user"].is_authenticated)
+
+    def test_bloqueio_vence_e_acerto_zera_o_contador(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import TentativaLogin
+        for _ in range(5):
+            self.entrar()
+        TentativaLogin.objects.update(bloqueado_ate=timezone.now() - timedelta(seconds=1))
+        self.assertTrue(self.entrar(senha="senha-certa-123").context["user"].is_authenticated)
+        self.client.logout()
+        # Depois do acerto, o usuário volta a ter 5 tentativas.
+        for _ in range(4):
+            self.assertContains(self.entrar(), "Usuário ou senha incorretos")
+
+    def test_muitos_erros_do_mesmo_ip_bloqueiam_o_ip(self):
+        for i in range(20):
+            self.entrar(usuario=f"chute{i}")
+        resposta = self.entrar(senha="senha-certa-123")
+        self.assertContains(resposta, "Muitas tentativas")
+        self.assertTrue(self.entrar(senha="senha-certa-123", ip="10.0.0.9").context["user"].is_authenticated)
+
+    def test_nao_guarda_usuario_nem_ip(self):
+        from .models import TentativaLogin
+        self.entrar(ip="203.0.113.7")
+        chaves = list(TentativaLogin.objects.values_list("chave", flat=True))
+        self.assertEqual(len(chaves), 2)
+        for chave in chaves:
+            self.assertNotIn("maria", chave)
+            self.assertNotIn("203.0.113.7", chave)
+
