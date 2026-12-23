@@ -1,6 +1,8 @@
 """Etapa depois da conferência no CD até o financeiro.
 
-Conferência concluída:
+Conferência concluída com divergência: primeiro o Operador (ou admin)
+decide se segue com os ajustes fiscais. Se não seguir, a devolução fica
+pronta para o financeiro sem as notas. Se seguir:
 - devolveu a mais (sobra, peça fora do XML ou não identificada): aguarda
   a nota complementar da loja (Importar XML → Nota complementar);
 - devolveu a menos (falta): aguarda a nota fiscal da BSG, anexada em XML
@@ -13,7 +15,7 @@ receber (administrador) marca o encontro de contas como feito e a
 devolução fica concluída.
 
 O status é recalculado sempre que algo muda depois da conferência
-(conclusão, ajuste forçado, nova carga de XML, nota BSG). Depois de
+(conclusão, ajuste forçado, nova carga de XML, nota BSG, decisão). Depois de
 enviada ao financeiro, não volta atrás.
 """
 
@@ -25,14 +27,22 @@ from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 
-from devolucoes.models import ConferenciaFisica, Devolucao, EtapaFinanceira, NotaBSG
+from devolucoes.models import (
+    ConferenciaFisica,
+    DecisaoAjusteFiscal,
+    Devolucao,
+    EtapaFinanceira,
+    NotaBSG,
+)
 
 
 logger = logging.getLogger(__name__)
 
 
 # Status que a etapa controla (os de antes ficam como estão).
-ETAPA_POS_CONFERENCIA = ("CONFERENCIA", "AG_NOTA_BSG", "AG_NOTA_COMPLEMENTAR", "PRONTA_FINANCEIRO")
+ETAPA_POS_CONFERENCIA = (
+    "CONFERENCIA", "AG_DECISAO_AJUSTE", "AG_NOTA_BSG", "AG_NOTA_COMPLEMENTAR", "PRONTA_FINANCEIRO",
+)
 DEPOIS_DO_ENVIO = ("NO_FINANCEIRO", "CONCLUIDA")
 
 # Para o Conferente (às cegas): o status não pode contar se faltou ou sobrou.
@@ -72,6 +82,52 @@ def pendencias(devolucao):
     }
 
 
+def decisao_atual(devolucao):
+    """A decisão mais recente sobre os ajustes fiscais, ou None."""
+
+    return (
+        DecisaoAjusteFiscal.objects
+        .select_related("decidida_por")
+        .filter(devolucao=devolucao)
+        .order_by("-decidida_em", "-id")
+        .first()
+    )
+
+
+def decidir_ajuste(devolucao, usuario, seguir, observacao=""):
+    """Registra a decisão (quem e quando) e recalcula o status. Pode ser
+    revista enquanto a devolução não foi enviada ao financeiro."""
+
+    with transaction.atomic():
+
+        devolucao = Devolucao.objects.select_for_update().get(id=devolucao.id)
+
+        if devolucao.status in DEPOIS_DO_ENVIO:
+            raise ErroFinanceiro("Esta devolução já foi enviada ao financeiro.")
+
+        if devolucao.status not in ETAPA_POS_CONFERENCIA:
+            raise ErroFinanceiro("A decisão vem depois da conferência no CD concluída.")
+
+        p = pendencias(devolucao)
+
+        if p is None:
+            raise ErroFinanceiro("A decisão vem depois da conferência no CD concluída.")
+
+        if not p["falta"] and not p["sobra"]:
+            raise ErroFinanceiro("A conferência não teve divergência: não há ajuste a decidir.")
+
+        decisao = DecisaoAjusteFiscal.objects.create(
+            devolucao=devolucao,
+            seguir=bool(seguir),
+            observacao=(observacao or "").strip()[:2000],
+            decidida_por=usuario,
+        )
+
+        atualizar_status(devolucao)
+
+    return decisao
+
+
 def status_esperado(devolucao):
     """O status que a etapa daria agora (None: a etapa ainda não começou)."""
 
@@ -79,6 +135,15 @@ def status_esperado(devolucao):
 
     if p is None:
         return None
+    if not p["falta"] and not p["sobra"]:
+        return "PRONTA_FINANCEIRO"
+
+    decisao = decisao_atual(devolucao)
+
+    if decisao is None:
+        return "AG_DECISAO_AJUSTE"
+    if not decisao.seguir:
+        return "PRONTA_FINANCEIRO"
     if p["sobra"]:
         return "AG_NOTA_COMPLEMENTAR"
     if p["falta"] and not p["tem_nota_bsg"]:
@@ -182,7 +247,18 @@ def _avisar(devolucao_id, enviada_por):
         f"Loja: {devolucao.loja}",
         f"Enviada por: {enviada_por.get_full_name() or enviada_por.username}",
         f"Peças a menos (nota BSG): {p['falta']}",
+        f"Peças a mais (nota complementar): {p['sobra']}",
     ]
+
+    decisao = decisao_atual(devolucao)
+
+    if decisao is not None and not decisao.seguir:
+        quem = decisao.decidida_por.get_full_name() or decisao.decidida_por.username
+        linhas += [
+            f"Ajustes fiscais: não seguir (sem nota complementar ou da BSG), decidido por {quem}.",
+        ]
+        if decisao.observacao:
+            linhas.append(f"Motivo: {decisao.observacao}")
 
     if endereco:
         linhas += ["", f"Fila do financeiro: {endereco}/financeiro/"]

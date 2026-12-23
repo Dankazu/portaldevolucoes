@@ -856,6 +856,9 @@ def minha_loja(request):
     )
 
 
+SOLICITACOES_POR_PAGINA = 20
+
+
 def solicitacoes_em_analise(request):
 
     avisar_sem_loja(request)
@@ -865,14 +868,20 @@ def solicitacoes_em_analise(request):
         .filter(
             status="EM_ANALISE"
         )
-        .order_by("-criado_em")
+        .select_related("loja")
+        .order_by("-criado_em", "-id")
+    )
+
+    pagina = Paginator(solicitacoes, SOLICITACOES_POR_PAGINA).get_page(
+        request.GET.get("pagina")
     )
 
     return render(
         request,
         "devolucoes/solicitacoes_em_analise.html",
         {
-            "solicitacoes": solicitacoes
+            "solicitacoes": pagina.object_list,
+            "pagina": pagina,
         }
     )
 
@@ -1185,9 +1194,15 @@ def _contexto_financeiro(devolucao):
     if p is None and devolucao.status not in DEPOIS_DO_ENVIO:
         return {}
 
+    decisoes = list(
+        devolucao.decisoes_ajuste.select_related("decidida_por").order_by("-decidida_em", "-id")
+    )
+
     return {
         "etapa_financeira": True,
         "pendencia": p,
+        "decisao_ajuste": decisoes[0] if decisoes else None,
+        "decisoes_anteriores": decisoes[1:],
         "notas_bsg": devolucao.notas_bsg.select_related("anexada_por"),
         "financeiro": (
             EtapaFinanceira.objects

@@ -164,6 +164,7 @@ class Devolucao(models.Model):
         ("NF_EMITIDA", "NF Emitida"),
         ("CONFERENCIA", "Conferência"),
         # Depois da conferência concluída (ver services/financeiro.py).
+        ("AG_DECISAO_AJUSTE", "Aguardando decisão dos ajustes"),
         ("AG_NOTA_BSG", "Aguardando nota BSG"),
         ("AG_NOTA_COMPLEMENTAR", "Aguardando nota complementar"),
         ("PRONTA_FINANCEIRO", "Pronta para o financeiro"),
@@ -1387,3 +1388,38 @@ class EtapaFinanceira(models.Model):
 
     def __str__(self):
         return f"{self.devolucao} · {'concluída' if self.concluida_em else 'no financeiro'}"
+
+
+class DecisaoAjusteFiscal(models.Model):
+    """Divergência na conferência: o Operador (ou admin) decide se segue
+    com os ajustes fiscais (nota complementar / nota da BSG) ou se a
+    devolução vai direto ao financeiro sem as notas. Vale a mais recente;
+    as anteriores ficam no histórico."""
+
+    devolucao = models.ForeignKey(
+        Devolucao,
+        on_delete=models.CASCADE,
+        related_name="decisoes_ajuste",
+        verbose_name="devolução"
+    )
+
+    seguir = models.BooleanField(verbose_name="seguir com os ajustes fiscais")
+
+    observacao = models.TextField(blank=True, default="", verbose_name="observação")
+
+    decidida_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="decisoes_de_ajuste",
+        verbose_name="decidida por"
+    )
+
+    decidida_em = models.DateTimeField(auto_now_add=True, verbose_name="decidida em")
+
+    class Meta:
+        verbose_name = "Decisão dos ajustes fiscais"
+        verbose_name_plural = "Decisões dos ajustes fiscais"
+        ordering = ["-decidida_em", "-id"]
+
+    def __str__(self):
+        return f"{self.devolucao} · {'com ajustes' if self.seguir else 'sem ajustes'}"

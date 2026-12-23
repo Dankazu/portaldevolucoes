@@ -20,6 +20,7 @@ from .services.financeiro import (
     ErroFinanceiro,
     anexar_nota_bsg,
     concluir_encontro_de_contas,
+    decidir_ajuste,
     enviar_ao_financeiro,
 )
 from .views_conferencia import _exige
@@ -82,6 +83,39 @@ def baixar_nota_bsg(request, nota_id):
     resposta = HttpResponse(nota.conteudo, content_type="application/xml; charset=utf-8")
     resposta["Content-Disposition"] = f'attachment; filename="{nome}"'
     return resposta
+
+
+@require_POST
+@somente_quem_envia
+def decidir_ajuste_view(request, devolucao_id):
+    """Divergência na conferência: seguir com os ajustes fiscais ou ir
+    direto ao financeiro sem as notas."""
+
+    devolucao = _devolucao(request, devolucao_id)
+    escolha = request.POST.get("seguir")
+
+    if escolha not in ("sim", "nao"):
+        messages.error(request, "Escolha se segue ou não com os ajustes fiscais.")
+        return redirect("visualizar_devolucao", devolucao_id=devolucao.id)
+
+    try:
+        decidir_ajuste(
+            devolucao,
+            request.user,
+            seguir=(escolha == "sim"),
+            observacao=request.POST.get("observacao", ""),
+        )
+    except ErroFinanceiro as erro:
+        messages.error(request, str(erro))
+    else:
+        devolucao.refresh_from_db()
+        if escolha == "sim":
+            texto = "Decisão registrada: seguir com os ajustes fiscais."
+        else:
+            texto = "Decisão registrada: sem ajustes fiscais, a devolução vai direto ao financeiro."
+        messages.success(request, f"{texto} Status: {devolucao.get_status_display()}.")
+
+    return redirect("visualizar_devolucao", devolucao_id=devolucao.id)
 
 
 @require_POST

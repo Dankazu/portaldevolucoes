@@ -46,6 +46,12 @@ urlpatterns = [
     ),
 
     path(
+        "devolucoes/<int:devolucao_id>/ajustes-fiscais/",
+        views_financeiro.decidir_ajuste_view,
+        name="decidir_ajuste"
+    ),
+
+    path(
         "devolucoes/<int:devolucao_id>/enviar-ao-financeiro/",
         views_financeiro.enviar_ao_financeiro_view,
         name="enviar_ao_financeiro"

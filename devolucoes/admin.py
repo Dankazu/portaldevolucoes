@@ -3,11 +3,13 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils.text import format_lazy
 
 from .services.importar_lojas import PlanilhaInvalida, importar_lojas
 
-from django.contrib.auth.admin import UserAdmin
-from django.contrib.auth.models import User
+from django.contrib.auth.admin import GroupAdmin, UserAdmin
+from django.contrib.auth.forms import AdminPasswordChangeForm, SetUnusablePasswordMixin
+from django.contrib.auth.models import Group, Permission, User
 
 from .models import (
     AjusteConferencia,
@@ -20,6 +22,7 @@ from .models import (
     ImportacaoXML,
     NotaXML,
     NotaBSG,
+    DecisaoAjusteFiscal,
     EtapaFinanceira,
     ItemDevolucao,
     ItemXMLOrigem,
@@ -301,6 +304,12 @@ class NotaBSGInline(SomenteLeituraInline):
     readonly_fields = fields
 
 
+class DecisaoAjusteFiscalInline(SomenteLeituraInline):
+    model = DecisaoAjusteFiscal
+    fields = ("decidida_em", "decidida_por", "seguir", "observacao")
+    readonly_fields = fields
+
+
 class EtapaFinanceiraInline(SomenteLeituraInline):
     model = EtapaFinanceira
     fields = (
@@ -345,6 +354,7 @@ class DevolucaoAdmin(PadraoAdmin):
         ImportacaoXMLInline,
         NotaXMLInline,
         NotaBSGInline,
+        DecisaoAjusteFiscalInline,
         EtapaFinanceiraInline,
     ]
 
@@ -534,11 +544,59 @@ class PerfilUsuarioInline(admin.StackedInline):
     max_num = 1
 
 
+# Permissões: o Django grava o nome em inglês no banco ("Can add loja").
+# Na tela, mostramos em português, sem mudar o que está gravado.
+ACOES_DA_PERMISSAO = {
+    "add": "Pode adicionar",
+    "change": "Pode modificar",
+    "delete": "Pode excluir",
+    "view": "Pode ver",
+}
+
+
+def permissao_em_portugues(permissao):
+    acao = permissao.codename.split("_", 1)[0]
+    modelo = permissao.content_type.model_class()
+    if acao in ACOES_DA_PERMISSAO and modelo is not None:
+        nome = f"{ACOES_DA_PERMISSAO[acao]} {modelo._meta.verbose_name}"
+    else:
+        nome = permissao.name
+    return f"{permissao.content_type} | {nome}"
+
+
+class PermissoesEmPortuguesMixin:
+
+    def formfield_for_manytomany(self, db_field, request, **kwargs):
+        campo = super().formfield_for_manytomany(db_field, request, **kwargs)
+        if campo is not None and campo.queryset.model is Permission:
+            campo.label_from_instance = permissao_em_portugues
+        return campo
+
+
+class TrocaDeSenhaForm(AdminPasswordChangeForm):
+    """O aviso desta tela vem só em inglês no Django 6.1."""
+
+    usable_password_help_text = format_lazy(
+        "{}{}",
+        SetUnusablePasswordMixin.usable_password_help_text,
+        '<ul id="id_unusable_warning" class="messagelist"><li class="warning">'
+        "Se desabilitar, a senha atual deste usuário será perdida.</li></ul>",
+    )
+
+
 admin.site.unregister(User)
+admin.site.unregister(Group)
+
+
+@admin.register(Group)
+class GrupoAdmin(PermissoesEmPortuguesMixin, GroupAdmin):
+    pass
 
 
 @admin.register(User)
-class UsuarioAdmin(UserAdmin):
+class UsuarioAdmin(PermissoesEmPortuguesMixin, UserAdmin):
+
+    change_password_form = TrocaDeSenhaForm
 
     inlines = [PerfilUsuarioInline]
 

@@ -153,6 +153,53 @@ class ItemSolicitacaoForm(forms.Form):
     )
 
 
+# Fotos dos itens: o navegador já reduz antes de enviar; aqui vale o
+# mesmo limite para quem envia sem essa redução (e a Vercel recusa
+# acima de cerca de 4,5 MB). Toda foto é guardada em JPEG de até
+# 1600 px no lado maior, o que mantém cada uma em poucas centenas de KB.
+FOTO_LIMITE_BYTES = 4 * 1024 * 1024
+FOTO_LADO_MAXIMO = 1600
+FOTO_PIXELS_MAXIMO = 40_000_000  # ~ 7700 x 5200: acima disso, recusa
+FOTO_QUALIDADE = 80
+
+
+def reduzir_foto(arquivo):
+    """A foto em JPEG, girada pela orientação da câmera e com no máximo
+    FOTO_LADO_MAXIMO px no lado maior."""
+
+    import io
+    import os
+
+    from django.core.files.base import ContentFile
+    from PIL import Image, ImageOps
+
+    arquivo.seek(0)
+
+    try:
+        imagem = Image.open(arquivo)
+        largura, altura = imagem.size
+        if largura * altura > FOTO_PIXELS_MAXIMO:
+            raise forms.ValidationError(
+                "Foto com resolução grande demais. Tire a foto de novo ou envie uma imagem menor."
+            )
+        imagem = ImageOps.exif_transpose(imagem)
+        imagem.thumbnail((FOTO_LADO_MAXIMO, FOTO_LADO_MAXIMO))
+        if imagem.mode != "RGB":
+            fundo = Image.new("RGB", imagem.size, "white")
+            convertida = imagem.convert("RGBA")
+            fundo.paste(convertida, mask=convertida.getchannel("A"))
+            imagem = fundo
+        saida = io.BytesIO()
+        imagem.save(saida, "JPEG", quality=FOTO_QUALIDADE, optimize=True)
+    except forms.ValidationError:
+        raise
+    except Exception:
+        raise forms.ValidationError("O arquivo enviado não é uma imagem válida.")
+
+    nome = os.path.splitext(os.path.basename(arquivo.name or "foto"))[0][:80] or "foto"
+    return ContentFile(saida.getvalue(), name=f"{nome}.jpg")
+
+
 class FotoItemForm(forms.Form):
 
     foto = forms.ImageField(
@@ -162,6 +209,16 @@ class FotoItemForm(forms.Form):
             "invalid_extension": "Envie uma imagem JPG ou PNG.",
         }
     )
+
+    def clean_foto(self):
+        foto = self.cleaned_data["foto"]
+
+        if foto.size > FOTO_LIMITE_BYTES:
+            raise forms.ValidationError(
+                "Foto grande demais (máximo de 4 MB). Envie uma imagem menor."
+            )
+
+        return reduzir_foto(foto)
 
 
 class VersaoRegraForm(forms.Form):

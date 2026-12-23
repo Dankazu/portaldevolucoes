@@ -395,6 +395,40 @@
         </p>
         {% endif %}
 
+        {% if devolucao.status == "AG_DECISAO_AJUSTE" %}
+        <p>A conferência teve divergência. Antes dos ajustes fiscais, decida: <strong>seguir com eles</strong> (nota complementar e/ou nota da BSG) ou <strong>não seguir</strong> e enviar direto ao financeiro, sem as notas.</p>
+        {% if pode_enviar_financeiro %}{% include "devolucoes/_form_decisao_ajuste.html" %}{% endif %}
+        {% endif %}
+
+        {% if decisao_ajuste %}
+        <p>
+            <strong>Ajustes fiscais:</strong>
+            {% if decisao_ajuste.seguir %}seguir com os ajustes{% else %}não seguir (direto ao financeiro, sem as notas){% endif %}
+            · {{ decisao_ajuste.decidida_em|date:"d/m/Y H:i" }} · {{ decisao_ajuste.decidida_por.get_full_name|default:decisao_ajuste.decidida_por.username }}
+            {% if decisao_ajuste.observacao %} · {{ decisao_ajuste.observacao }}{% endif %}
+        </p>
+        {% if decisoes_anteriores %}
+        <details class="historico-decisao">
+            <summary>Decisões anteriores ({{ decisoes_anteriores|length }})</summary>
+            <ul>
+                {% for decisao in decisoes_anteriores %}
+                <li>
+                    {% if decisao.seguir %}seguir com os ajustes{% else %}não seguir{% endif %}
+                    · {{ decisao.decidida_em|date:"d/m/Y H:i" }} · {{ decisao.decidida_por.get_full_name|default:decisao.decidida_por.username }}
+                    {% if decisao.observacao %} · {{ decisao.observacao }}{% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% endif %}
+        {% if pode_enviar_financeiro and not financeiro and pendencia and devolucao.status != "AG_DECISAO_AJUSTE" %}{% if pendencia.falta or pendencia.sobra %}
+        <details class="rever-decisao">
+            <summary>Mudar a decisão</summary>
+            {% include "devolucoes/_form_decisao_ajuste.html" %}
+        </details>
+        {% endif %}{% endif %}
+        {% endif %}
+
         {% if devolucao.status == "AG_NOTA_COMPLEMENTAR" %}
         <p>A loja devolveu a mais do que faturou. Importe a nota complementar: <em>Importar XML → Nota complementar</em>. O portal recalcula a conferência sem refazer a bipagem.</p>
         {% if pode_tratar_xml %}<p><a class="btn" href="{% url 'importar_xml_devolucao' devolucao.id %}">Importar nota complementar</a></p>{% endif %}

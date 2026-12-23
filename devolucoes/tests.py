@@ -2014,6 +2014,16 @@ class EtapaFinanceiroTests(ConferenciaBase):
         self.devolucao.refresh_from_db()
         return resposta
 
+    def decidir(self, seguir="sim", observacao="", usuario=None):
+        if usuario:
+            self.client.force_login(usuario)
+        resposta = self.client.post(
+            reverse("decidir_ajuste", args=[self.devolucao.id]),
+            {"seguir": seguir, "observacao": observacao}, follow=True,
+        )
+        self.devolucao.refresh_from_db()
+        return resposta
+
     def nota_bsg(self, itens=(("84263702", 1),), numero="500"):
         return self.client.post(
             reverse("anexar_nota_bsg", args=[self.devolucao.id]),
@@ -2033,7 +2043,9 @@ class EtapaFinanceiroTests(ConferenciaBase):
 
     def test_a_menos_aguarda_a_nota_da_bsg(self):
         from .models import ItemXMLOrigem, NotaBSG
-        self.assertEqual(self.concluir_com(sku1=2, sku2=1), "AG_NOTA_BSG")
+        self.assertEqual(self.concluir_com(sku1=2, sku2=1), "AG_DECISAO_AJUSTE")
+        self.decidir("sim")
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
         tela = self.tela()
         self.assertContains(tela, "1 peça a menos")
         self.assertContains(tela, "Anexar nota da BSG")
@@ -2061,7 +2073,9 @@ class EtapaFinanceiroTests(ConferenciaBase):
         self.assertIn(b"<nNF>500</nNF>", baixar.content)
 
     def test_a_mais_aguarda_a_complementar(self):
-        self.assertEqual(self.concluir_com(sku1=2, sku2=2, sku3=3), "AG_NOTA_COMPLEMENTAR")
+        self.assertEqual(self.concluir_com(sku1=2, sku2=2, sku3=3), "AG_DECISAO_AJUSTE")
+        self.decidir("sim")
+        self.assertEqual(self.devolucao.status, "AG_NOTA_COMPLEMENTAR")
         self.assertContains(self.tela(), "3 peças a mais")
         self.importar(
             self.devolucao, nota([("84263703", 3)], "91"),
@@ -2071,7 +2085,9 @@ class EtapaFinanceiroTests(ConferenciaBase):
         self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
 
     def test_a_mais_e_a_menos_complementar_primeiro(self):
-        self.assertEqual(self.concluir_com(sku1=1, sku2=2, sku3=3), "AG_NOTA_COMPLEMENTAR")
+        self.assertEqual(self.concluir_com(sku1=1, sku2=2, sku3=3), "AG_DECISAO_AJUSTE")
+        self.decidir("sim")
+        self.assertEqual(self.devolucao.status, "AG_NOTA_COMPLEMENTAR")
         self.importar(
             self.devolucao, nota([("84263703", 3)], "91"),
             modo="COMPLEMENTAR", justificativa="Nota do SKU3",
@@ -2084,7 +2100,9 @@ class EtapaFinanceiroTests(ConferenciaBase):
 
     def test_ajuste_forcado_recalcula_a_etapa(self):
         from .models import ConferenciaFisica
-        self.assertEqual(self.concluir_com(sku1=2, sku2=1), "AG_NOTA_BSG")
+        self.assertEqual(self.concluir_com(sku1=2, sku2=1), "AG_DECISAO_AJUSTE")
+        self.decidir("sim")
+        self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
         caixa = ConferenciaFisica.objects.get(devolucao=self.devolucao).volumes.get()
         self.client.post(self.url("ajustar_conferencia"), {
             "caixa": caixa.id, "ean": self.EAN[2], "quantidade": 2, "motivo": "Recontagem",
@@ -2193,9 +2211,166 @@ class EtapaFinanceiroTests(ConferenciaBase):
         Devolucao.objects.filter(id=self.devolucao.id).update(status="CONFERENCIA")
         saida = StringIO()
         call_command("atualizar_etapa_financeiro", "--simular", stdout=saida)
-        self.assertIn("CONFERENCIA -> AG_NOTA_BSG", saida.getvalue())
+        self.assertIn("CONFERENCIA -> AG_DECISAO_AJUSTE", saida.getvalue())
         self.devolucao.refresh_from_db()
         self.assertEqual(self.devolucao.status, "CONFERENCIA")
         call_command("atualizar_etapa_financeiro", stdout=StringIO())
         self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "AG_DECISAO_AJUSTE")
+        # Quem já está aguardando nota (antes desta decisão existir) volta
+        # para a decisão quando o comando roda.
+        Devolucao.objects.filter(id=self.devolucao.id).update(status="AG_NOTA_COMPLEMENTAR")
+        call_command("atualizar_etapa_financeiro", stdout=StringIO())
+        self.devolucao.refresh_from_db()
+        self.assertEqual(self.devolucao.status, "AG_DECISAO_AJUSTE")
+
+    def test_divergencia_pede_decisao_antes_dos_ajustes(self):
+        self.assertEqual(self.concluir_com(sku1=2, sku2=1, sku3=3), "AG_DECISAO_AJUSTE")
+        tela = self.tela()
+        self.assertContains(tela, "Seguir com os ajustes")
+        self.assertContains(tela, "Não seguir: direto ao financeiro")
+        self.assertNotContains(tela, "Anexar nota da BSG")
+        self.assertNotContains(tela, "Enviar ao financeiro</button>")
+        # Às cegas, o Conferente não vê a decisão.
+        cego = self.tela(self.conferente)
+        self.assertNotContains(cego, "Seguir com os ajustes")
+        self.assertContains(cego, "Conferida")
+        # Sem decisão, não vai ao financeiro.
+        self.client.force_login(self.operador)
+        self.enviar()
+        self.assertEqual(self.devolucao.status, "AG_DECISAO_AJUSTE")
+
+    def test_nao_seguir_vai_direto_ao_financeiro_sem_as_notas(self):
+        from django.core import mail
+        from .models import DecisaoAjusteFiscal, NotaBSG
+        self.concluir_com(sku1=2, sku2=1, sku3=3)
+        resposta = self.decidir("nao", "Combinado com a loja")
+        self.assertContains(resposta, "sem ajustes fiscais")
+        self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+        decisao = DecisaoAjusteFiscal.objects.get(devolucao=self.devolucao)
+        self.assertEqual((decisao.seguir, decisao.decidida_por, decisao.observacao),
+                         (False, self.operador, "Combinado com a loja"))
+        self.assertIsNotNone(decisao.decidida_em)
+        tela = self.tela()
+        self.assertContains(tela, "não seguir (direto ao financeiro, sem as notas)")
+        self.assertContains(tela, "Combinado com a loja")
+        with self.settings(AVISOS_EMAIL_SENHA="x", FINANCEIRO_AVISO_PARA=["dan@x.com"]):
+            self.enviar()
+        self.assertEqual(self.devolucao.status, "NO_FINANCEIRO")
+        self.assertFalse(NotaBSG.objects.filter(devolucao=self.devolucao).exists())
+        self.assertIn("Ajustes fiscais: não seguir", mail.outbox[0].body)
+        self.assertIn("Motivo: Combinado com a loja", mail.outbox[0].body)
+        # Depois do envio, a decisão não muda mais.
+        self.decidir("sim")
+        self.assertEqual(self.devolucao.status, "NO_FINANCEIRO")
+        self.assertEqual(DecisaoAjusteFiscal.objects.filter(devolucao=self.devolucao).count(), 1)
+
+    def test_decisao_pode_ser_revista_antes_do_envio_e_fica_no_historico(self):
+        from .models import DecisaoAjusteFiscal
+        self.concluir_com(sku1=2, sku2=1)
+        self.decidir("sim")
         self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
+        self.assertContains(self.tela(), "Mudar a decisão")
+        self.decidir("nao", usuario=self.admin)
+        self.assertEqual(self.devolucao.status, "PRONTA_FINANCEIRO")
+        self.assertEqual(DecisaoAjusteFiscal.objects.filter(devolucao=self.devolucao).count(), 2)
+        tela = self.tela()
+        self.assertContains(tela, "Decisões anteriores (1)")
+        self.decidir("talvez")
+        self.assertEqual(DecisaoAjusteFiscal.objects.filter(devolucao=self.devolucao).count(), 2)
+
+    def test_sem_divergencia_nao_ha_decisao(self):
+        from .models import DecisaoAjusteFiscal
+        self.assertEqual(self.concluir_com(sku1=2, sku2=2), "PRONTA_FINANCEIRO")
+        self.assertNotContains(self.tela(), "Seguir com os ajustes")
+        self.assertContains(self.decidir("nao"), "não teve divergência")
+        self.assertFalse(DecisaoAjusteFiscal.objects.exists())
+
+    def test_so_operador_ou_admin_decidem(self):
+        from .models import DecisaoAjusteFiscal
+        self.concluir_com(sku1=2, sku2=1)
+        for usuario in (self.conferente, self.comum):
+            with self.subTest(usuario=usuario.username):
+                self.decidir("nao", usuario=usuario)
+                self.assertEqual(self.devolucao.status, "AG_DECISAO_AJUSTE")
+        self.assertFalse(DecisaoAjusteFiscal.objects.exists())
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class FotosAdminEPaginacaoTests(FluxoBase):
+    """Limite das fotos, admin em português e lista "Em análise" paginada."""
+
+    def item_aberto(self):
+        solicitacao = self.abrir()
+        self.bipar(solicitacao, 1)
+        return solicitacao.itemsolicitacao_set.get()
+
+    def enviar_foto(self, item, arquivo):
+        return self.client.post(
+            reverse("upload_foto_item", args=[item.id]), {"foto": arquivo}, follow=True
+        )
+
+    def test_foto_grande_e_reduzida_e_guardada_em_jpeg(self):
+        item = self.item_aberto()
+        saida = io.BytesIO()
+        Image.new("RGBA", (3000, 2000), (200, 10, 10, 128)).save(saida, "PNG")
+        self.enviar_foto(item, SimpleUploadedFile("grande.png", saida.getvalue(), "image/png"))
+        guardada = item.fotos.get()
+        self.assertTrue(guardada.foto.name.endswith(".jpg"))
+        with guardada.foto.open("rb") as arquivo:
+            imagem = Image.open(arquivo)
+            self.assertEqual((imagem.format, imagem.size), ("JPEG", (1600, 1067)))
+
+    def test_foto_acima_de_4_mb_e_recusada(self):
+        import os
+        item = self.item_aberto()
+        lado = 1300
+        saida = io.BytesIO()
+        Image.frombytes("RGB", (lado, lado), os.urandom(lado * lado * 3)).save(saida, "PNG")
+        self.assertGreater(len(saida.getvalue()), 4 * 1024 * 1024)
+        resposta = self.enviar_foto(item, SimpleUploadedFile("ruido.png", saida.getvalue(), "image/png"))
+        self.assertContains(resposta, "máximo de 4 MB")
+        self.assertFalse(item.fotos.exists())
+
+    def test_foto_com_resolucao_absurda_e_recusada(self):
+        from unittest import mock
+        item = self.item_aberto()
+        with mock.patch("devolucoes.forms.FOTO_PIXELS_MAXIMO", 10):
+            resposta = self.enviar_foto(item, foto())
+        self.assertContains(resposta, "resolução grande demais")
+        self.assertFalse(item.fotos.exists())
+
+    def test_admin_de_usuarios_e_grupos_em_portugues(self):
+        usuario = self.client.get(reverse("admin:auth_user_change", args=[self.comum.id]))
+        self.assertContains(usuario, "Pode adicionar Loja")
+        self.assertContains(usuario, "Pode ver Devolução")
+        self.assertNotContains(usuario, "Can add")
+        grupo = self.client.get(reverse("admin:auth_group_add"))
+        self.assertContains(grupo, "Pode excluir Loja")
+        self.assertNotContains(grupo, "Can delete")
+        senha = self.client.get(reverse("admin:auth_user_password_change", args=[self.comum.id]))
+        self.assertContains(senha, "Se desabilitar, a senha atual deste usuário será perdida.")
+        self.assertNotContains(senha, "If disabled")
+        self.assertContains(self.client.get("/admin/"), "Início")
+        calendario = self.client.get("/admin/jsi18n/")
+        self.assertContains(calendario, "Hoje (%(date)s)")
+        self.assertContains(calendario, "Hoje")
+
+    def test_em_analise_paginada(self):
+        from unittest import mock
+        codigos = [
+            f'href="{reverse("visualizar_solicitacao", args=[self.em_analise().id])}"'
+            for _ in range(3)
+        ]
+        with mock.patch("devolucoes.views.SOLICITACOES_POR_PAGINA", 2):
+            primeira = self.client.get(reverse("solicitacoes_em_analise"))
+            segunda = self.client.get(reverse("solicitacoes_em_analise"), {"pagina": 2})
+            fora = self.client.get(reverse("solicitacoes_em_analise"), {"pagina": "x"})
+        self.assertContains(primeira, "Página 1 de 2")
+        self.assertContains(primeira, "3 no total")
+        self.assertContains(primeira, codigos[2])
+        self.assertContains(primeira, codigos[1])
+        self.assertNotContains(primeira, codigos[0])
+        self.assertContains(segunda, codigos[0])
+        self.assertContains(segunda, "← Anterior")
+        self.assertEqual(fora.status_code, 200)

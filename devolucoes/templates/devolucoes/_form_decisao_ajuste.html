@@ -1,0 +1,9 @@
+{# Divergência na conferência: seguir com os ajustes fiscais ou não. #}
+<form class="form-decisao" method="post" action="{% url 'decidir_ajuste' devolucao.id %}">
+    {% csrf_token %}
+    <input type="text" name="observacao" maxlength="2000" placeholder="Observação (opcional)" aria-label="Observação da decisão">
+    <div class="acoes">
+        <button class="btn" type="submit" name="seguir" value="sim">Seguir com os ajustes</button>
+        <button class="btn btn-secundario" type="submit" name="seguir" value="nao">Não seguir: direto ao financeiro</button>
+    </div>
+</form>

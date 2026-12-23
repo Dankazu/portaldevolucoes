@@ -1,0 +1,44 @@
+# Traduções do JavaScript do admin (calendário) que o Django 6 ainda não
+# traz em português. Depois de mudar: python scripts/compilar_traducoes.py
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: pt_BR\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Today (%(date)s)"
+msgstr "Hoje (%(date)s)"
+
+msgid "Yesterday (%(date)s)"
+msgstr "Ontem (%(date)s)"
+
+msgid "Tomorrow (%(date)s)"
+msgstr "Amanhã (%(date)s)"
+
+msgid "Previous (%(month)s %(year)s)"
+msgstr "Anterior (%(month)s de %(year)s)"
+
+msgid "Next (%(month)s %(year)s)"
+msgstr "Próximo (%(month)s de %(year)s)"
+
+msgid "%(month)s %(day)s, %(year)s"
+msgstr "%(day)s de %(month)s de %(year)s"
+
+msgid "%s (today, current selection)"
+msgstr "%s (hoje, selecionado)"
+
+msgid "%s (today)"
+msgstr "%s (hoje)"
+
+msgid "%s (current selection)"
+msgstr "%s (selecionado)"
+
+msgid "Note: Enter times in the %(timezone)s timezone. (You are %(offset)s hour ahead.)"
+msgid_plural "Note: Enter times in the %(timezone)s timezone. (You are %(offset)s hours ahead.)"
+msgstr[0] "Atenção: informe os horários no fuso %(timezone)s. (Você está %(offset)s hora adiantado.)"
+msgstr[1] "Atenção: informe os horários no fuso %(timezone)s. (Você está %(offset)s horas adiantado.)"
+
+msgid "Note: Enter times in the %(timezone)s timezone. (You are %(offset)s hour behind.)"
+msgid_plural "Note: Enter times in the %(timezone)s timezone. (You are %(offset)s hours behind.)"
+msgstr[0] "Atenção: informe os horários no fuso %(timezone)s. (Você está %(offset)s hora atrasado.)"
+msgstr[1] "Atenção: informe os horários no fuso %(timezone)s. (Você está %(offset)s horas atrasado.)"

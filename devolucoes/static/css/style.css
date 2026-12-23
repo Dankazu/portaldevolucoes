@@ -1958,6 +1958,31 @@ dialog.confirmar::backdrop{
     margin:10px 0 14px;
 }
 
+.form-decisao{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    margin:10px 0 14px;
+    max-width:560px;
+}
+
+.form-decisao input[type="text"]{
+    padding:6px 8px;
+    font-size:13px;
+}
+
+.rever-decisao,
+.historico-decisao{
+    margin:6px 0 12px;
+    font-size:13px;
+}
+
+.rever-decisao summary,
+.historico-decisao summary{
+    cursor:pointer;
+    color:var(--suave);
+}
+
 .financeiro-obs{
     color:var(--suave);
     font-size:12px;

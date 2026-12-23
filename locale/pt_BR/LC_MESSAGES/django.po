@@ -1,8 +1,30 @@
 # Traduções que o Django 6 ainda não traz em português.
+# Depois de mudar: python scripts/compilar_traducoes.py (gera o .mo).
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: pt_BR\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
 msgid "- Select an option -"
 msgstr "Selecione"
+
+msgid "“%(value)s” is not a valid binary value."
+msgstr "“%(value)s” não é um valor binário válido."
+
+msgid "No %s matches the given query."
+msgstr "Nenhum registro de %s foi encontrado."
+
+msgid "The app \"%s\" could not be found."
+msgstr "O aplicativo \"%s\" não foi encontrado."
+
+msgid "Filter by %(field_name)s"
+msgstr "Filtrar por %(field_name)s"
+
+msgid "Logout"
+msgstr "Sair"
+
+msgid "…and %(count)d more object."
+msgid_plural "…and %(count)d more objects."
+msgstr[0] "…e mais %(count)d objeto."
+msgstr[1] "…e mais %(count)d objetos."
