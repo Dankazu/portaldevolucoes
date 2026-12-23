@@ -243,3 +243,79 @@ class VersaoRegraForm(forms.Form):
     base = forms.IntegerField(
         widget=forms.HiddenInput
     )
+
+
+class ConvidarUsuarioForm(forms.Form):
+
+    nome = forms.CharField(
+        label="Nome completo",
+        max_length=300
+    )
+
+    email = forms.EmailField(
+        label="E-mail",
+        help_text="O link para criar a senha vai para este e-mail."
+    )
+
+    usuario = forms.RegexField(
+        label="Usuário (para entrar no portal)",
+        max_length=150,
+        regex=r"^[\w.@+-]+$",
+        error_messages={
+            "invalid": "Use só letras, números e os sinais . @ + - _ (sem espaço)."
+        },
+        help_text="Ex.: luisa.souza"
+    )
+
+    papel = forms.ChoiceField(
+        label="Perfil",
+        choices=[]
+    )
+
+    loja = forms.ModelChoiceField(
+        label="Loja",
+        queryset=None,
+        required=False,
+        help_text="Obrigatória para o perfil Loja."
+    )
+
+    def __init__(self, *args, **kwargs):
+
+        from .models import Loja, PerfilUsuario
+
+        super().__init__(*args, **kwargs)
+        self.fields["papel"].choices = PerfilUsuario.PAPEIS
+        self.fields["loja"].queryset = Loja.objects.all()
+
+    def clean_email(self):
+
+        from django.contrib.auth.models import User
+
+        email = self.cleaned_data["email"].strip().lower()
+
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("Já existe um usuário com este e-mail.")
+
+        return email
+
+    def clean_usuario(self):
+
+        from django.contrib.auth.models import User
+
+        usuario = self.cleaned_data["usuario"].strip()
+
+        if User.objects.filter(username__iexact=usuario).exists():
+            raise forms.ValidationError("Este usuário já existe. Escolha outro.")
+
+        return usuario
+
+    def clean(self):
+
+        from .models import PerfilUsuario
+
+        dados = super().clean()
+
+        if dados.get("papel") == PerfilUsuario.LOJA and not dados.get("loja"):
+            self.add_error("loja", "Escolha a loja da pessoa.")
+
+        return dados

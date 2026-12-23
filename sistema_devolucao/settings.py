@@ -171,6 +171,9 @@ AUTH_PASSWORD_VALIDATORS = [
 CSRF_FAILURE_VIEW = 'devolucoes.login.falha_csrf'
 
 LOGIN_URL = 'login'
+
+# Prazo do link de convite (criar a senha): 3 dias.
+PASSWORD_RESET_TIMEOUT = 3 * 24 * 60 * 60
 LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'
 

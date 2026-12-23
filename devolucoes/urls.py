@@ -1,8 +1,9 @@
 from django.urls import path
 from django.conf import settings
 from django.conf.urls.static import static
+from django.contrib.auth.decorators import login_not_required
 
-from . import views, views_conferencia, views_financeiro, views_privacidade, views_regras, views_senha
+from . import views, views_conferencia, views_convites, views_financeiro, views_privacidade, views_regras, views_senha
 
 
 urlpatterns = [
@@ -17,6 +18,24 @@ urlpatterns = [
         "conta/senha/",
         views_senha.trocar_senha,
         name="trocar_senha"
+    ),
+
+    path(
+        "usuarios/convidar/",
+        views_convites.convidar_usuario,
+        name="convidar_usuario"
+    ),
+
+    path(
+        "usuarios/<int:usuario_id>/reenviar-convite/",
+        views_convites.reenviar_convite,
+        name="reenviar_convite"
+    ),
+
+    path(
+        "convite/<uidb64>/<token>/",
+        login_not_required(views_convites.AceitarConviteView.as_view()),
+        name="aceitar_convite"
     ),
 
     path(

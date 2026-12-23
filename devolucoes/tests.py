@@ -2465,6 +2465,138 @@ class LimiteDeLoginTests(TestCase):
             self.assertNotIn("203.0.113.7", chave)
 
 
+
+@override_settings(AVISOS_EMAIL_SENHA="senha-de-teste", PORTAL_URL="https://portal.teste")
+class ConviteTests(TestCase):
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("chefe", password="x", first_name="Dan")
+        self.loja = Loja.objects.create(numero_loja="7", nome_loja="Loja 7")
+        self.client.force_login(self.admin)
+
+    def convidar(self, **extra):
+        dados = {
+            "nome": "Luisa de Souza", "email": "Luisa@Exemplo.com",
+            "usuario": "luisa.souza", "papel": "LOJA", "loja": self.loja.id,
+        }
+        dados.update(extra)
+        return self.client.post(reverse("convidar_usuario"), dados, follow=True)
+
+    def link_do_email(self, indice=-1):
+        from django.core import mail
+        import re
+        corpo = mail.outbox[indice].body
+        caminho = re.search(r"https://portal\.teste(/convite/\S+)", corpo).group(1)
+        return caminho
+
+    def test_so_administrador(self):
+        operador = User.objects.create_user("op", password="x")
+        PerfilUsuario.objects.create(usuario=operador, papel="OPERADOR")
+        self.client.force_login(operador)
+        resposta = self.client.get(reverse("convidar_usuario"), follow=True)
+        self.assertRedirects(resposta, reverse("home"))
+        self.assertNotContains(resposta, "Convidar usuário")
+        self.convidar()
+        self.assertFalse(User.objects.filter(username="luisa.souza").exists())
+
+    def test_convite_cria_usuario_sem_senha_e_envia_email(self):
+        from django.core import mail
+        resposta = self.convidar()
+        self.assertContains(resposta, "Convite enviado para luisa@exemplo.com")
+        novo = User.objects.get(username="luisa.souza")
+        self.assertEqual((novo.first_name, novo.last_name, novo.email),
+                         ("Luisa", "de Souza", "luisa@exemplo.com"))
+        self.assertFalse(novo.has_usable_password())
+        self.assertFalse(novo.is_staff or novo.is_superuser)
+        self.assertEqual((novo.perfil.papel, novo.perfil.loja), ("LOJA", self.loja))
+        self.assertEqual(mail.outbox[0].to, ["luisa@exemplo.com"])
+        self.assertIn("Seu usuário: luisa.souza", mail.outbox[0].body)
+        self.assertIn("vale por 3 dias", mail.outbox[0].body)
+        self.assertContains(resposta, "Reenviar convite")
+        # Sem senha, não entra.
+        self.client.logout()
+        self.assertFalse(self.client.login(username="luisa.souza", password=""))
+
+    def test_pessoa_cria_a_senha_e_link_so_vale_uma_vez(self):
+        self.convidar()
+        caminho = self.link_do_email()
+        self.client.logout()
+        tela = self.client.get(caminho, follow=True)
+        self.assertContains(tela, "Criar senha")
+        self.assertContains(tela, "luisa.souza")
+        # O código sai do endereço antes de mostrar a tela.
+        self.assertNotIn(caminho.rstrip("/").split("/")[-1], tela.redirect_chain[-1][0])
+        url_senha = tela.redirect_chain[-1][0]
+        fraca = self.client.post(url_senha, {"new_password1": "123", "new_password2": "123"})
+        self.assertContains(fraca, "login-erro")
+        resposta = self.client.post(url_senha, {
+            "new_password1": "Portal-Devol-2026", "new_password2": "Portal-Devol-2026",
+        }, follow=True)
+        # Já entra no portal, sem troca obrigatória (a senha é dela).
+        self.assertRedirects(resposta, reverse("home"))
+        self.assertContains(resposta, "Senha criada")
+        self.client.logout()
+        entrou = self.client.post(reverse("login"), {
+            "username": "luisa.souza", "password": "Portal-Devol-2026",
+        })
+        self.assertRedirects(entrou, reverse("home"), fetch_redirect_response=False)
+        self.client.logout()
+        de_novo = self.client.get(caminho, follow=True)
+        self.assertContains(de_novo, "Link inválido")
+        self.assertNotContains(de_novo, "new_password1")
+        self.client.force_login(self.admin)
+        lista = self.client.get(reverse("convidar_usuario"))
+        self.assertContains(lista, "Nenhum convite esperando")
+
+    def test_link_vence_no_prazo(self):
+        self.convidar()
+        caminho = self.link_do_email()
+        self.client.logout()
+        with self.settings(PASSWORD_RESET_TIMEOUT=-1):
+            self.assertContains(self.client.get(caminho, follow=True), "Link inválido")
+
+    def test_link_de_troca_de_senha_nao_serve_como_convite(self):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        self.convidar()
+        novo = User.objects.get(username="luisa.souza")
+        falso = reverse("aceitar_convite", args=[
+            urlsafe_base64_encode(force_bytes(novo.pk)),
+            default_token_generator.make_token(novo),
+        ])
+        self.client.logout()
+        self.assertContains(self.client.get(falso, follow=True), "Link inválido")
+
+    def test_validacoes(self):
+        self.convidar()
+        repetido = self.convidar(usuario="Luisa.Souza", email="outra@exemplo.com")
+        self.assertContains(repetido, "Este usuário já existe")
+        mesmo_email = self.convidar(usuario="outra", email="LUISA@exemplo.com")
+        self.assertContains(mesmo_email, "Já existe um usuário com este e-mail")
+        sem_loja = self.convidar(usuario="semloja", email="s@exemplo.com", loja="")
+        self.assertContains(sem_loja, "Escolha a loja da pessoa")
+        espaco = self.convidar(usuario="com espaco", email="e@exemplo.com")
+        self.assertContains(espaco, "sem espaço")
+        operador = self.convidar(usuario="op2", email="op@exemplo.com", papel="OPERADOR")
+        self.assertIsNone(User.objects.get(username="op2").perfil.loja)
+        self.assertContains(operador, "Convite enviado")
+
+    def test_sem_senha_de_email_avisa_e_reenvia(self):
+        from django.core import mail
+        with self.settings(AVISOS_EMAIL_SENHA=""):
+            resposta = self.convidar()
+        self.assertContains(resposta, "mas o e-mail não saiu")
+        self.assertEqual(len(mail.outbox), 0)
+        novo = User.objects.get(username="luisa.souza")
+        reenvio = self.client.post(reverse("reenviar_convite", args=[novo.id]), follow=True)
+        self.assertContains(reenvio, "Convite reenviado")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(
+            self.client.get(reverse("reenviar_convite", args=[novo.id])).status_code, 405
+        )
+
+
 class TrocaDeSenhaTests(TestCase):
 
     def setUp(self):

@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Convidar usuário
+{% endblock %}
+
+{% block content %}
+
+<div class="page-title">
+
+    <h1>Convidar usuário</h1>
+
+    <p>
+        A pessoa recebe um e-mail com um link para criar a própria senha.
+        O link vale por {{ validade }} dia{{ validade|pluralize }} e só pode ser usado uma vez.
+    </p>
+
+</div>
+
+<div class="card">
+
+    <form method="post" class="form-convite">
+
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <div class="acoes">
+
+            <button class="btn" type="submit">Enviar convite</button>
+
+        </div>
+
+    </form>
+
+</div>
+
+<div class="card">
+
+    <h2>Convites sem senha criada</h2>
+
+    {% if pendentes %}
+
+    <div class="tabela-rolagem">
+    <table class="tabela">
+
+        <thead>
+            <tr>
+                <th>Usuário</th>
+                <th>Nome</th>
+                <th>E-mail</th>
+                <th>Perfil</th>
+                <th>Convidado em</th>
+                <th></th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for u in pendentes %}
+            <tr>
+                <td>{{ u.username }}</td>
+                <td>{{ u.get_full_name }}</td>
+                <td>{{ u.email|default:"sem e-mail" }}</td>
+                <td>{% if u.perfil %}{{ u.perfil.get_papel_display }}{% if u.perfil.loja %} · {{ u.perfil.loja }}{% endif %}{% endif %}</td>
+                <td>{{ u.date_joined|date:"d/m/Y H:i" }}</td>
+                <td>
+                    {% if u.email %}
+                    <form method="post" action="{% url 'reenviar_convite' u.id %}">
+                        {% csrf_token %}
+                        <button class="btn btn-secundario" type="submit">Reenviar convite</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+
+    </table>
+    </div>
+
+    {% else %}
+
+    <p>Nenhum convite esperando a pessoa criar a senha.</p>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

@@ -10,6 +10,7 @@
         <symbol id="i-produto" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8L3 12Z"/><circle cx="7.5" cy="8.5" r="1.5"/></g></symbol>
         <symbol id="i-devolucao" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></g></symbol>
         <symbol id="i-admin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></g></symbol>
+        <symbol id="i-convite" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 14 0"/><path d="M19 8v6M16 11h6"/></g></symbol>
         <symbol id="i-regras" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h13v4H6a2 2 0 0 1-2-2Z"/><path d="M9 7h6M9 11h4"/></g></symbol>
     </svg>
 
@@ -154,6 +155,17 @@
         {% endif %}
 
         {% if user.is_superuser %}
+
+        <span class="menu-grupo">Usuários</span>
+
+        <a
+            href="{% url 'convidar_usuario' %}"
+            class="menu-item"
+            {% if '/usuarios/' in request.path %}aria-current="page"{% endif %}
+        >
+            <svg class="menu-icone" aria-hidden="true"><use href="#i-convite"></use></svg>
+            <span class="menu-texto">Convidar usuário</span>
+        </a>
 
         <span class="menu-grupo">Validação</span>
 
