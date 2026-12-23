@@ -143,7 +143,7 @@ def separar_testes(texto):
 
 
 @transaction.atomic
-def publicar(texto, titulo, testes, usuario):
+def publicar(texto, titulo, usuario, testes=""):
 
     texto = normalizar(texto)
     anterior = VersaoRegra.objects.first()

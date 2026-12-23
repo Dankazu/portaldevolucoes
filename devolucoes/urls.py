@@ -231,11 +231,6 @@ urlpatterns = [
         name="regras_versao"
     ),
 
-    path(
-        "regras/teste/<int:teste_id>/",
-        views_regras.registrar_teste_regra,
-        name="registrar_teste_regra"
-    ),
 
 
 ]

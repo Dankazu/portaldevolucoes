@@ -41,7 +41,7 @@ class Command(BaseCommand):
                 else ""
             )
 
-            versao = publicar(texto, options["titulo"], testes, usuario)
+            versao = publicar(texto, options["titulo"], usuario, testes)
 
         except (RegraInvalida, OSError, User.DoesNotExist) as erro:
 

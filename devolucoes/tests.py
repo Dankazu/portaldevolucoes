@@ -449,54 +449,25 @@ class RegrasTests(TestCase):
         self.assertContains(self.publicar("Outro", base=0), "Outra versão foi publicada")
         self.assertEqual(VersaoRegra.objects.count(), 1)
 
-    def test_registra_resultado(self):
-        resposta = self.publicar(
-            "Texto",
-            "[Novo] Primeira\nAgora: funciona\nComo testar: clique\n\n[Alterado] Segunda",
+    def test_tela_sem_testes_e_resultados_guardados(self):
+        from .models import ResultadoTeste
+        self.publicar("## 1. Um\nPrazo de 10 dias")
+        teste = TesteRegra.objects.create(
+            versao=VersaoRegra.objects.get(), descricao="[Novo] Antigo"
         )
-        self.assertContains(resposta, "<strong>Como testar:</strong> clique")
-        primeira, segunda = TesteRegra.objects.all()
-        self.assertEqual(
-            (primeira.tipo, primeira.titulo, segunda.tipo),
-            ("Novo", "Primeira", "Alterado"),
+        ResultadoTeste.objects.create(
+            teste=teste, funcionou=True, observacao="", usuario=self.admin
         )
-        url = reverse("registrar_teste_regra", args=[primeira.id])
-        self.client.post(url, {"resultado": "nao", "observacao": ""})
-        self.assertFalse(primeira.resultados.exists())
-        self.client.post(url, {"resultado": "nao", "observacao": "Travou"})
-        resposta = self.client.post(url, {"resultado": "sim"}, follow=True)
-        self.assertContains(resposta, "1 de 2 funcionando")
-        self.assertContains(resposta, "Resultados anteriores (1)")
-        self.assertEqual(primeira.resultados.first().usuario, self.admin)
-
-    def test_ultima_versao_junta_pendentes(self):
-        self.publicar("Texto 1", "[Novo] Feito\n\n[Novo] Esquecido\n\n[Novo] Quebrou")
-        feito, esquecido, quebrou = TesteRegra.objects.all()
-        for teste, resultado in ((feito, "sim"), (quebrou, "nao")):
-            self.client.post(
-                reverse("registrar_teste_regra", args=[teste.id]),
-                {"resultado": resultado, "observacao": "ok"},
-            )
-        self.publicar("Texto 2", "[Novo] Nova coisa")
-        tela = self.client.get(reverse("regras"))
-        self.assertContains(tela, "Nova coisa")
-        self.assertContains(tela, "Esquecido")
-        self.assertContains(tela, "Quebrou")
-        self.assertNotContains(tela, "<h3>\n                    Feito")
-        self.assertContains(tela, "da Versão 1", count=2)
-        self.assertContains(tela, "Versões anteriores (1)")
-        # Marcar pela versão em vigor volta para ela.
-        resposta = self.client.post(
-            reverse("registrar_teste_regra", args=[esquecido.id]),
-            {"resultado": "sim", "voltar": "2"},
+        resposta = self.publicar("## 1. Um\nPrazo de 30 dias", "[Novo] Ignorado")
+        self.assertContains(resposta, "<del>10</del><ins>30</ins>")
+        self.assertContains(resposta, "Versões anteriores (1)")
+        for trecho in ("como testar", "Funcionou", "Antigo", "Ignorado"):
+            self.assertNotContains(resposta, trecho)
+        self.assertNotContains(
+            self.client.get(reverse("nova_versao_regras")), "como testar"
         )
-        self.assertEqual(
-            resposta["Location"],
-            reverse("regras_versao", args=[2]) + f"#teste-{esquecido.id}",
-        )
-        self.assertNotContains(self.client.get(reverse("regras")), "Esquecido")
-        antiga = self.client.get(reverse("regras_versao", args=[1]))
-        self.assertContains(antiga, "Versão antiga, só para consulta")
+        self.assertEqual(TesteRegra.objects.count(), 1)
+        self.assertEqual(ResultadoTeste.objects.count(), 1)
 
     def test_recusa_word_invalido(self):
         resposta = self.client.post(reverse("nova_versao_regras"), {
@@ -504,23 +475,6 @@ class RegrasTests(TestCase):
             "arquivo": SimpleUploadedFile("a.docx", b"nada"),
         })
         self.assertContains(resposta, "Word (.docx) válido")
-
-    def test_mostra_tela_e_passos(self):
-        resposta = self.publicar(
-            "Texto",
-            "[Novo] Um\nOnde testar: Nova | /solicitacoes/nova/\n1. Abra\n2. Salve"
-            "\n\n[Novo] Dois\nOnde testar: Fora | //site.com/\n\n"
-            "[Novo] Tres\nOnde testar: Script | javascript:alert(1)",
-        )
-        um, dois, tres = TesteRegra.objects.all()
-        self.assertEqual(um.onde, ("Nova", "/solicitacoes/nova/"))
-        self.assertEqual(um.passos, ["Abra", "Salve"])
-        self.assertEqual(um.detalhes, [])
-        self.assertIsNone(dois.onde)
-        self.assertIsNone(tres.onde)
-        self.assertContains(resposta, "<li>Salve</li>")
-        self.assertContains(resposta, 'href="/solicitacoes/nova/"')
-
 
 def planilha_lojas(linhas, aba="Listado_Tiendas", cabecalho=None):
     """Monta em memória uma Listado_Tiendas como a real:
