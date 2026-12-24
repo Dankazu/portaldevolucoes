@@ -365,6 +365,8 @@ CAPITULOS = [
         "historia": "Precisa achar uma devolução antiga, conferir um produto ou acertar o cadastro de uma loja? Os Cadastros abrem a Administração do portal.",
         "passos": lambda user: [
             "No menu, grupo Cadastros, escolha Aprovações, Produtos, Devoluções ou Administração.",
+            "Na Administração, cada cadastro aparece num cartão, com Adicionar e Modificar. Modificar abre a lista.",
+            "Em toda lista, a busca fica no topo, os filtros em botões (no celular, dentro de Filtros) e o botão + Adicionar ao lado do título.",
             "Aprovações: as demandas de aprovação de cada devolução, com filtro por status, loja e data.",
             "Produtos: digite o EAN, o SKU ou a família e clique em Pesquisar. Filtre por ativo e família.",
             "Devoluções: pesquise pelo código, pela nota ou pela loja e filtre por status, tipo, loja e data. Ao abrir, aparecem os itens, as notas, as decisões e o financeiro, só para consulta.",

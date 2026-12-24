@@ -1141,3 +1141,215 @@ ul.errorlist li{
     cursor:pointer;
     font-weight:600;
 }
+
+/* ==========================
+   MESMA ESTRUTURA DO PORTAL
+   Fundo cinza, blocos em cartões brancos, mesmos títulos e efeitos.
+========================== */
+
+body,
+#container,
+#main,
+.content{
+    background:#f6f6f6;
+}
+
+/* O caminho (Início > ...) fica solto sobre o fundo, como o "Voltar" do portal. */
+ol.breadcrumbs{
+    border-bottom:none;
+    background:transparent;
+    color:#6b6b6b;
+    font-size:13px;
+}
+
+#content > .titles-and-tools h1,
+#content h1{
+    font-size:22px;
+    font-weight:700;
+    color:#000;
+}
+
+/* Cartões: lista, busca, formulários, itens ligados e ações recentes. */
+#changelist .results,
+#changelist .changelist-footer,
+#changelist-form .actions,
+#content-main form fieldset.module,
+#content-main form .inline-group,
+#content-related .module,
+#object-history.module,
+body:not(.dashboard) #content-main > .module:not(#changelist){
+    border:1px solid #e5e5e5;
+    border-radius:8px;
+    background:#fff;
+}
+
+#changelist{
+    border:none;
+    background:transparent;
+}
+
+#changelist #toolbar{
+    border:1px solid #e5e5e5;
+    border-radius:8px;
+    background:#fff;
+}
+
+#changelist-form .actions{
+    margin-bottom:10px;
+    padding:10px 12px;
+}
+
+#changelist .changelist-footer{
+    margin-top:10px;
+    padding:12px 16px;
+}
+
+#content-main form fieldset.module{
+    margin-bottom:16px;
+    padding:8px 8px 4px;
+}
+
+#content-main form .inline-group{
+    overflow:hidden;
+}
+
+#content-main form .inline-group fieldset.module{
+    margin:0;
+    border:none;
+}
+
+.submit-row{
+    border:1px solid #e5e5e5;
+    border-radius:8px;
+    background:#fff;
+}
+
+.submit-row input,
+.submit-row input.default{
+    text-transform:none;
+}
+
+#content-related .module{
+    overflow:hidden;
+}
+
+#content-related{
+    background:transparent;
+}
+
+#content-related h2{
+    padding:14px 16px;
+}
+
+/* Início da Administração: um cartão por linha do cadastro, em grade. */
+.dashboard #content-main .module{
+    margin:0 0 24px;
+    border:none;
+    background:transparent;
+}
+
+.dashboard #content-main .module table,
+.dashboard #content-main .module tbody{
+    display:block;
+    width:100%;
+}
+
+.dashboard #content-main .module caption{
+    display:block;
+    margin-bottom:12px;
+    padding:0;
+    background:transparent;
+    color:#6b6b6b;
+    font-size:12px;
+    font-weight:600;
+    letter-spacing:.06em;
+    text-align:left;
+    text-transform:uppercase;
+}
+
+.dashboard #content-main .module caption a{
+    color:inherit;
+}
+
+.dashboard #content-main .module thead{
+    display:none;
+}
+
+.dashboard #content-main .module tbody{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(240px, 1fr));
+    gap:12px;
+}
+
+.dashboard #content-main .module tr{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:4px 14px;
+    padding:16px 18px;
+    border:1px solid #e5e5e5;
+    border-radius:8px;
+    background:#fff;
+    transition:transform .2s, box-shadow .2s, border-color .2s;
+}
+
+.dashboard #content-main .module tr:hover{
+    border-color:#000;
+    box-shadow:0 10px 24px rgba(0,0,0,.08);
+    transform:translateY(-3px);
+}
+
+.dashboard #content-main .module th,
+.dashboard #content-main .module td{
+    display:block;
+    padding:0;
+    border:none;
+    text-align:left;
+}
+
+.dashboard #content-main .module th{
+    flex-basis:100%;
+    margin-bottom:6px;
+    font-size:15px;
+    font-weight:600;
+}
+
+.dashboard #content-main .module th a{
+    color:#000;
+    text-decoration:none;
+}
+
+/* Efeito de entrada, igual ao das telas do portal. */
+@media (prefers-reduced-motion: no-preference){
+    #content > *,
+    .dashboard #content-main .module tr,
+    #content-main form fieldset.module{
+        animation:tm-surgir .35s ease-out backwards;
+    }
+
+    #content > :nth-child(2){ animation-delay:.05s; }
+    #content > :nth-child(3){ animation-delay:.1s; }
+
+    .dashboard #content-main .module tr:nth-child(2){ animation-delay:.04s; }
+    .dashboard #content-main .module tr:nth-child(3){ animation-delay:.08s; }
+    .dashboard #content-main .module tr:nth-child(4){ animation-delay:.12s; }
+    .dashboard #content-main .module tr:nth-child(5){ animation-delay:.16s; }
+    .dashboard #content-main .module tr:nth-child(n+6){ animation-delay:.2s; }
+}
+
+/* Início sem "Ações recentes": os cartões ocupam a largura toda. */
+.dashboard #content.colMS{
+    margin-right:auto;
+    padding-right:32px;
+}
+
+.dashboard #content.colMS #content-main{
+    float:none;
+    width:auto;
+}
+
+@media (max-width: 767px){
+    .dashboard #content.colMS{
+        padding-right:16px;
+    }
+}
