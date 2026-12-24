@@ -372,3 +372,75 @@
         padding-right:10px;
     }
 }
+
+/* Muitos itens: o menu rola, mas sem a barra de rolagem cortar os
+   ícones da faixa estreita. A barra fina só aparece com o menu aberto. */
+.sidebar{
+    scrollbar-width:none;
+}
+
+.sidebar::-webkit-scrollbar{
+    width:0;
+    height:0;
+}
+
+@media (min-width: 901px) and (hover: hover){
+    .sidebar:hover{
+        scrollbar-width:thin;
+        scrollbar-color:#cfcfcf transparent;
+    }
+
+    .sidebar:hover::-webkit-scrollbar{
+        width:6px;
+    }
+
+    .sidebar:hover::-webkit-scrollbar-thumb{
+        border-radius:3px;
+        background:#cfcfcf;
+    }
+}
+
+/* Telas com pouca altura: itens e grupos mais compactos, para o último
+   item (Treinamento) aparecer sem precisar rolar. */
+@media (max-height: 940px){
+    .sidebar{
+        padding:8px 0;
+    }
+
+    .menu-item{
+        height:36px;
+    }
+
+    .menu-grupo{
+        margin:4px 12px 2px;
+        padding-top:4px;
+        font-size:10px;
+        line-height:1.3;
+    }
+}
+
+@media (max-height: 760px){
+    .sidebar{
+        padding:4px 0;
+    }
+
+    .menu{
+        gap:1px;
+    }
+
+    .menu-item{
+        height:31px;
+    }
+
+    .menu-icone{
+        width:19px;
+        height:19px;
+    }
+
+    .menu-grupo{
+        margin:3px 12px 1px;
+        padding-top:3px;
+        font-size:9px;
+        line-height:1.2;
+    }
+}

@@ -116,15 +116,6 @@
         </a>
         {% endif %}
 
-        <a
-            href="{% url 'treinamento' %}"
-            class="menu-item"
-            {% if '/treinamento/' in request.path %}aria-current="page"{% endif %}
-        >
-            <svg class="menu-icone" aria-hidden="true"><use href="#i-treino"></use></svg>
-            <span class="menu-texto">Treinamento</span>
-        </a>
-
         {# Cadastros abrem o admin do Django: só para a equipe (is_staff). #}
         {% if user.is_staff %}
         <span class="menu-grupo">Cadastros</span>
@@ -191,6 +182,18 @@
         </a>
 
         {% endif %}
+
+        {# Treinamento fica sempre por último. #}
+        <span class="menu-grupo">Ajuda</span>
+
+        <a
+            href="{% url 'treinamento' %}"
+            class="menu-item"
+            {% if '/treinamento/' in request.path %}aria-current="page"{% endif %}
+        >
+            <svg class="menu-icone" aria-hidden="true"><use href="#i-treino"></use></svg>
+            <span class="menu-texto">Treinamento</span>
+        </a>
 
         </nav>
 
