@@ -40,8 +40,8 @@
     --ok-fundo:#e9f7ee;
     --erro:#c62828;
     --erro-fundo:#fdecec;
-    --aviso:#8c6500;
-    --aviso-fundo:#fff6dc;
+    --aviso:#1e40af;
+    --aviso-fundo:#eef4ff;
     --raio:6px;
     --raio-card:8px;
     --fonte:"Poppins", "Segoe UI", Arial, sans-serif;
@@ -505,8 +505,8 @@ input[type="file"]::file-selector-button:hover{
 }
 
 .mensagem-warning{
-    border-color:#f1dc9c;
-    border-left-color:#d9a400;
+    border-color:#c3d6fa;
+    border-left-color:#2563eb;
     background:var(--aviso-fundo);
     color:var(--aviso);
 }
@@ -586,7 +586,7 @@ input[type="file"]::file-selector-button:hover{
 }
 
 .status-pendente{
-    color:#956000;
+    color:var(--aviso);
     font-weight:700;
 }
 
@@ -962,8 +962,8 @@ a.fluxo-card:hover .fluxo-numero{
     margin-left:6px;
     padding:2px 10px;
     border-radius:var(--raio);
-    background:#fff0c2;
-    color:#5c4300;
+    background:#dbeafe;
+    color:#1e40af;
     font-size:12px;
     font-weight:600;
 }
@@ -1521,7 +1521,7 @@ a.fluxo-card:hover .fluxo-numero{
 
 .selo-ok{ background:#eaf7ee; color:#0f7a33; }
 .selo-erro{ background:#fdecec; color:#b42318; }
-.selo-aviso{ background:#fff6db; color:#8a5a00; }
+.selo-aviso{ background:#dbeafe; color:#1e40af; }
 .selo-neutro{ background:#f0f0f0; color:#4a4a4a; }
 
 /* Ícone dentro de botão. */
@@ -1873,8 +1873,8 @@ dialog.confirmar::backdrop{
 }
 
 .falha-fisico{
-    background:#fff1d6;
-    color:#7a4b00;
+    background:#dbeafe;
+    color:#1e40af;
 }
 
 .divergencia-legenda{
@@ -1930,6 +1930,11 @@ dialog.confirmar::backdrop{
 
 .aviso-nova-carga ul{
     margin:6px 0 10px 18px;
+}
+
+/* Formulário dentro de tabela que não é um botão só. */
+.tabela .form-encontro{
+    display:flex;
 }
 
 /* Financeiro */
@@ -2333,7 +2338,7 @@ dialog.confirmar::backdrop{
 
 .tom-verde{ background:#d3f5dd; color:#0b5a24; }
 .tom-azul{ background:#dbeafe; color:#1e40af; }
-.tom-ambar{ background:#fef3c7; color:#92400e; }
+.tom-vermelho{ background:#fdecec; color:#b42318; }
 .tom-cinza{ background:#f0f0f0; color:#444; }
 
 .treino-destaque{
@@ -2501,4 +2506,48 @@ dialog.confirmar::backdrop{
     border-left:3px solid var(--rosa);
     background:#fff5f8;
     font-size:14px;
+}
+
+/* Celular: no modo cartão nada pode passar da largura da tela. Fica no fim
+   do arquivo para valer sobre as larguras e o "sem quebra" de cada tabela. */
+@media (max-width: 600px){
+    .tabela.tabela-cartoes td{
+        box-sizing:border-box;
+        min-width:0;
+        flex-wrap:wrap;
+        justify-content:flex-end;
+        overflow:visible;
+        white-space:normal;
+        overflow-wrap:anywhere;
+    }
+
+    .tabela.tabela-cartoes td[data-rotulo]::before{
+        margin-right:auto;
+    }
+
+    .tabela.tabela-cartoes td > .financeiro-obs{
+        width:100%;
+    }
+
+    /* Formulário com campos: rótulo em cima, um campo por linha. */
+    .tabela.tabela-cartoes td.celula-form{
+        flex-direction:column;
+        align-items:stretch;
+        text-align:left;
+    }
+
+    .tabela.tabela-cartoes .form-encontro{
+        flex-direction:column;
+        align-items:stretch;
+        gap:8px;
+    }
+
+    .tabela.tabela-cartoes .form-encontro input,
+    .tabela.tabela-cartoes .form-encontro .btn{
+        box-sizing:border-box;
+        width:100%;
+        min-width:0;
+        min-height:44px;
+        font-size:16px;
+    }
 }

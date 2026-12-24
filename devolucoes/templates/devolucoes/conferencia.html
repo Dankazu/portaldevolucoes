@@ -49,8 +49,8 @@ Conferência {{ devolucao.codigo_processo }}
     {% else %}
 
         {% if pode_bipar %}
-        {# Um campo para tudo: registra sozinho ao completar o código (EAN de
-           13 dígitos ou etiqueta 3 letras + 7 números) ou com o Enter do leitor. #}
+        {% comment %} Um campo para tudo: registra sozinho ao completar o código (EAN de
+           13 dígitos ou etiqueta 3 letras + 7 números) ou com o Enter do leitor. {% endcomment %}
         <form method="post" action="{% url 'bipar_peca' devolucao.id %}" class="form-bipagem" id="form-bipagem" data-bipagem>
             {% csrf_token %}
             <div class="campo-curto">

@@ -148,7 +148,7 @@ CAPITULOS = [
         "demo": {
             "titulo": "SOL-00012 · Leitura por EAN",
             "chips": ["EAN", "Quantidade", "Foto"],
-            "linhas": [("7890000000017 · Brinco exemplo", "3 peças", "cinza"), ("7890000000024 · Colar exemplo", "Foto ok", "verde"), ("7890000000031 · Anel exemplo", "Sem foto", "ambar")],
+            "linhas": [("7890000000017 · Brinco exemplo", "3 peças", "cinza"), ("7890000000024 · Colar exemplo", "Foto ok", "verde"), ("7890000000031 · Anel exemplo", "Sem foto", "azul")],
             "botao": "Finalizar Solicitação",
         },
     },
@@ -163,14 +163,14 @@ CAPITULOS = [
         "demo": {
             "titulo": "Solicitações em Análise",
             "chips": ["20 por página"],
-            "linhas": [("SOL-00012 · Loja Exemplo", "Em análise", "azul"), ("SOL-00011 · Loja Exemplo", "Aprovada", "verde"), ("SOL-00010 · Loja Exemplo", "Reprovada", "ambar")],
+            "linhas": [("SOL-00012 · Loja Exemplo", "Em análise", "azul"), ("SOL-00011 · Loja Exemplo", "Aprovada", "verde"), ("SOL-00010 · Loja Exemplo", "Reprovada", "vermelho")],
             "botao": "Aprovar",
         },
         # Quem não decide (loja, CD) não clica em Aprovar: abre a solicitação.
         "demo_de": lambda user: None if pode_decidir(user) else {
             "titulo": "Solicitações em Análise",
             "chips": ["20 por página"],
-            "linhas": [("SOL-00012 · Loja Exemplo", "Em análise", "azul"), ("SOL-00011 · Loja Exemplo", "Aprovada", "verde"), ("SOL-00010 · Loja Exemplo", "Reprovada", "ambar")],
+            "linhas": [("SOL-00012 · Loja Exemplo", "Em análise", "azul"), ("SOL-00011 · Loja Exemplo", "Aprovada", "verde"), ("SOL-00010 · Loja Exemplo", "Reprovada", "vermelho")],
             "botao": "",
             "dica": "clique no código da solicitação para ver o status",
             "dica_curta": "Clique no código",
@@ -236,7 +236,7 @@ CAPITULOS = [
         "demo": {
             "titulo": "DEVLOG-0007",
             "chips": ["Itens", "XMLs importados", "Validação"],
-            "linhas": [("Nota 000123 · 3 itens", "Importada", "verde"), ("SKU 00001 · 3 solicitado / 3 nota", "OK", "verde"), ("SKU 00002 · 2 solicitado / 1 nota", "Divergente", "ambar")],
+            "linhas": [("Nota 000123 · 3 itens", "Importada", "verde"), ("SKU 00001 · 3 solicitado / 3 nota", "OK", "verde"), ("SKU 00002 · 2 solicitado / 1 nota", "Divergente", "vermelho")],
             "botao": "Validar XML",
         },
     },
@@ -256,7 +256,7 @@ CAPITULOS = [
         "demo": {
             "titulo": "Divergências",
             "chips": ["Por SKU"],
-            "linhas": [("SKU 00002 · Colar exemplo", "Falta 1", "ambar"), ("SKU 00005 · Pulseira exemplo", "Fora do XML", "ambar"), ("SKU 00001 · Brinco exemplo", "OK", "verde")],
+            "linhas": [("SKU 00002 · Colar exemplo", "Falta 1", "vermelho"), ("SKU 00005 · Pulseira exemplo", "Fora do XML", "vermelho"), ("SKU 00001 · Brinco exemplo", "OK", "verde")],
             "botao": "Gravar análise do XML",
         },
     },
@@ -286,7 +286,7 @@ CAPITULOS = [
         "demo": {
             "titulo": "Financeiro",
             "chips": ["Pronta", "No financeiro", "Concluída"],
-            "linhas": [("DEVLOG-0007 · Loja Exemplo", "Aguardando decisão", "ambar"), ("DEVENX-0005 · Loja Exemplo", "Pronta", "azul"), ("DEVLOT-0002 · Loja Exemplo", "Concluída", "verde")],
+            "linhas": [("DEVLOG-0007 · Loja Exemplo", "Aguardando decisão", "azul"), ("DEVENX-0005 · Loja Exemplo", "Pronta", "azul"), ("DEVLOT-0002 · Loja Exemplo", "Concluída", "verde")],
             "botao": "Enviar ao financeiro",
         },
     },
@@ -307,7 +307,7 @@ CAPITULOS = [
         "demo": {
             "titulo": "Convidar usuário",
             "chips": ["Nome", "E-mail", "Perfil", "Loja"],
-            "linhas": [("Maria Exemplo · maria@exemplo.com", "Loja", "cinza"), ("Convites sem senha criada", "1", "ambar"), ("joao.exemplo", "Reenviar convite", "azul")],
+            "linhas": [("Maria Exemplo · maria@exemplo.com", "Loja", "cinza"), ("Convites sem senha criada", "1", "azul"), ("joao.exemplo", "Reenviar convite", "azul")],
             "botao": "Enviar convite",
         },
     },
@@ -329,7 +329,7 @@ CAPITULOS = [
         "demo": {
             "titulo": "Importar Produtos",
             "chips": ["Base de Produtos (.xlsx)"],
-            "linhas": [("produtos.xlsx · SKU, EAN, FAMILIA", "Planilha", "cinza"), ("Inseridos 120 · Atualizados 35", "OK", "verde"), ("Sem EAN: 2", "Aviso", "ambar")],
+            "linhas": [("produtos.xlsx · SKU, EAN, FAMILIA", "Planilha", "cinza"), ("Inseridos 120 · Atualizados 35", "OK", "verde"), ("Sem EAN: 2", "Aviso", "azul")],
             "botao": "Importar Produtos",
         },
     },

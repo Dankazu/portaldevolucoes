@@ -57,7 +57,7 @@ html[data-theme]{
     --message-debug-bg:#f6f6f6;
     --message-info-bg:#f6f6f6;
     --message-success-bg:#e9f7ee;
-    --message-warning-bg:#fff6dc;
+    --message-warning-bg:#eef4ff;
     --message-error-bg:#fdecec;
 
     --darkened-bg:#fafafa;
@@ -648,10 +648,10 @@ ul.messagelist li.success{
 }
 
 ul.messagelist li.warning{
-    border-color:#f1dc9c;
-    border-left-color:#d9a400;
-    background:#fff8e1;
-    color:#7a5b00;
+    border-color:#c3d6fa;
+    border-left-color:#2563eb;
+    background:#eef4ff;
+    color:#1e40af;
 }
 
 ul.messagelist li.error{
@@ -1351,5 +1351,38 @@ body:not(.dashboard) #content-main > .module:not(#changelist){
 @media (max-width: 767px){
     .dashboard #content.colMS{
         padding-right:16px;
+    }
+}
+
+/* O lápis de "modificar" do Django é amarelo: aqui fica cinza escuro. */
+.changelink,
+.inlinechangelink{
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23444' d='M11.5 1.5l3 3-9 9-4 1 1-4z'/%3E%3C/svg%3E");
+}
+
+img[src*="icon-changelink"]{
+    filter:grayscale(1) brightness(.5);
+}
+
+/* No celular, a lista de escolha não passa da largura da tela. */
+@media (max-width: 767px){
+    #content .form-row .flex-container{
+        flex-wrap:wrap;
+        min-width:0;
+        max-width:100%;
+    }
+
+    #content .form-row select{
+        box-sizing:border-box;
+        min-width:0;
+        max-width:100%;
+    }
+
+    /* Textos de ajuda longos quebram em vez de sair pela direita. */
+    #content .form-row .help,
+    #content .form-row .help div{
+        max-width:100%;
+        white-space:normal;
+        overflow-wrap:anywhere;
     }
 }

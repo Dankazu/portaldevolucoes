@@ -62,7 +62,7 @@ Financeiro
                 </td>
                 {% endif %}
                 {% if aba == "aguardando" and pode_fazer_encontro_de_contas %}
-                <td>
+                <td class="celula-form">
                     <form class="form-encontro" method="post" action="{% url 'encontro_de_contas' devolucao.id %}">
                         {% csrf_token %}
                         <input type="text" name="valor" inputmode="decimal" placeholder="Valor (opcional)" aria-label="Valor">

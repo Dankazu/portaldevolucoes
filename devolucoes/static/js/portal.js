@@ -9,6 +9,8 @@
     function prepararTabelas(raiz) {
         raiz.querySelectorAll("table.tabela, table.tabela-resultado").forEach(function (tabela) {
             const titulos = Array.from(tabela.querySelectorAll("thead th"));
+            // Sem cabeçalho (tabelas das Regras) não há rótulo para o cartão.
+            if (!titulos.length) return;
             tabela.querySelectorAll("tbody tr").forEach(function (linha) {
                 Array.from(linha.children).forEach(function (celula, i) {
                     const titulo = titulos[i];

@@ -3,7 +3,7 @@ from django import template
 register = template.Library()
 
 # Cor do selo de cada status: ok (verde), erro (vermelho),
-# aviso (amarelo, esperando alguém) ou neutro (cinza).
+# aviso (azul, esperando alguém) ou neutro (cinza).
 TONS = {
     "ok": {
         "APROVADA", "APROVADO", "OK", "CONCLUIDA", "NF_EMITIDA",
