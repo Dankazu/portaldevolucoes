@@ -623,60 +623,7 @@ ul.messagelist{
     padding:0 32px;
 }
 
-ul.messagelist li,
-ul.messagelist li.success,
-ul.messagelist li.warning,
-ul.messagelist li.error,
-ul.messagelist li.info{
-    margin:0 0 10px;
-    padding:14px 16px;
-    border:1px solid #e5e5e5;
-    border-left:4px solid #000;
-    border-radius:6px;
-    background:#fff;
-    background-image:none;
-    color:#292929;
-    font-size:14px;
-    font-weight:600;
-}
 
-ul.messagelist li.success{
-    border-color:#b7e2c4;
-    border-left-color:#1e8e3e;
-    background:#eaf7ee;
-    color:#0f5c25;
-}
-
-ul.messagelist li.warning{
-    border-color:#c3d6fa;
-    border-left-color:#2563eb;
-    background:#eef4ff;
-    color:#1e40af;
-}
-
-ul.messagelist li.error{
-    border-color:#f3c0c0;
-    border-left-color:#d32f2f;
-    background:#fdecec;
-    color:#a11d1d;
-}
-
-ul.messagelist li a{
-    color:inherit;
-    text-decoration:underline;
-}
-
-.errornote{
-    padding:14px 16px;
-    border:1px solid #f3c0c0;
-    border-left:4px solid #d32f2f;
-    border-radius:6px;
-    background:#fdecec;
-    background-image:none;
-    color:#a11d1d;
-    font-size:14px;
-    font-weight:600;
-}
 
 ul.errorlist li{
     border-radius:6px;

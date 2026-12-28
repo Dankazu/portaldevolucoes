@@ -477,40 +477,6 @@ input[type="file"]::file-selector-button:hover{
 /* ALERTAS E MENSAGENS */
 
 .alert,
-.mensagem{
-    padding:14px 16px;
-    border:1px solid var(--borda);
-    border-left:4px solid var(--preto);
-    border-radius:var(--raio);
-    background:var(--branco);
-    font-size:14px;
-}
-
-.mensagem{
-    font-weight:600;
-}
-
-.mensagem-success{
-    border-color:#b7e2c4;
-    border-left-color:var(--ok);
-    background:var(--ok-fundo);
-    color:#0f5c25;
-}
-
-.mensagem-error{
-    border-color:#f3c0c0;
-    border-left-color:var(--erro);
-    background:var(--erro-fundo);
-    color:#a11d1d;
-}
-
-.mensagem-warning{
-    border-color:#c3d6fa;
-    border-left-color:#2563eb;
-    background:var(--aviso-fundo);
-    color:var(--aviso);
-}
-
 .alert{
     margin-top:20px;
     line-height:1.7;
@@ -1134,16 +1100,6 @@ a.fluxo-card:hover .fluxo-numero{
     color:var(--suave);
 }
 
-.login-erro{
-    margin-bottom:20px;
-    padding:12px;
-    border:1px solid #f3c0c0;
-    border-radius:var(--raio);
-    background:var(--erro-fundo);
-    color:#a11d1d;
-    font-size:14px;
-}
-
 .login-form label{
     display:block;
     margin-bottom:6px;
@@ -1477,22 +1433,10 @@ a.fluxo-card:hover .fluxo-numero{
     color:#c2185b;
 }
 
-.regras-aviso-antiga{
-    margin:0 0 20px;
-    color:var(--suave);
-    font-size:13px;
-}
-
 .regras-aviso-antiga a{
     margin-left:6px;
     color:var(--preto);
     font-weight:500;
-}
-
-.login-aviso{
-    margin:0 0 16px;
-    color:var(--suave);
-    font-size:13px;
 }
 
 /* ==========================
@@ -1917,15 +1861,6 @@ dialog.confirmar::backdrop{
 
 .nova-carga-xml li{
     margin:4px 0;
-}
-
-.aviso-nova-carga{
-    margin-bottom:16px;
-    padding:12px 16px;
-    border:1px solid var(--borda);
-    border-radius:8px;
-    background:var(--fundo-claro);
-    font-size:13px;
 }
 
 .aviso-nova-carga ul{
@@ -2500,14 +2435,6 @@ dialog.confirmar::backdrop{
 }
 
 /* Aviso para a loja enviar o XML da devolução */
-.aviso-loja{
-    margin:0 0 12px;
-    padding:10px 12px;
-    border-left:3px solid var(--rosa);
-    background:#fff5f8;
-    font-size:14px;
-}
-
 /* Celular: no modo cartão nada pode passar da largura da tela. Fica no fim
    do arquivo para valer sobre as larguras e o "sem quebra" de cada tabela. */
 @media (max-width: 600px){

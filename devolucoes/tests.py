@@ -2597,9 +2597,12 @@ class ConviteTests(TestCase):
         reenvio = self.client.post(reverse("reenviar_convite", args=[novo.id]), follow=True)
         self.assertContains(reenvio, "Convite reenviado")
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(
-            self.client.get(reverse("reenviar_convite", args=[novo.id])).status_code, 405
+        # Por endereço não reenvia: volta ao início.
+        self.assertRedirects(
+            self.client.get(reverse("reenviar_convite", args=[novo.id])),
+            reverse("home"), fetch_redirect_response=False,
         )
+        self.assertEqual(len(mail.outbox), 1)
 
 
 class TrocaDeSenhaTests(TestCase):

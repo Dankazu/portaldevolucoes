@@ -30,6 +30,8 @@
         href="{% static 'css/menu.css' %}"
     >
 
+    <link rel="stylesheet" href="{% static 'css/alertas.css' %}">
+
     {% include '_compartilhar.html' %}
 
 </head>
@@ -73,7 +75,7 @@
             <div id="mensagens">
             {% for message in messages %}
 
-                <div class="mensagem{% if message.tags %} mensagem-{{ message.tags }}{% endif %}" role="status">
+                <div class="mensagem{% if message.tags %} mensagem-{{ message.tags }}{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">
 
                     {{ message }}
 
@@ -91,6 +93,7 @@
 
 
     <script src="{% static 'js/portal.js' %}" defer></script>
+    <script src="{% static 'js/alertas.js' %}" defer></script>
 
 </body>
 

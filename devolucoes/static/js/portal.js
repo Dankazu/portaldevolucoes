@@ -30,32 +30,56 @@
     //    (formulários com data-confirmar). Sem a janela cinza do navegador.
     let janela = null;
 
-    function abrirConfirmacao(form) {
-        if (!janela) {
-            janela = document.createElement("dialog");
-            janela.className = "confirmar";
-            janela.innerHTML =
-                '<form method="dialog">' +
-                '<p class="confirmar-texto"></p>' +
-                '<div class="confirmar-acoes">' +
-                '<button value="nao" class="btn btn-secundario">Cancelar</button>' +
-                '<button value="sim" class="btn confirmar-sim"></button>' +
-                "</div></form>";
-            document.body.appendChild(janela);
-        }
-        janela.querySelector(".confirmar-texto").textContent = form.dataset.confirmar;
+    function montarJanela() {
+        if (janela) return;
+        janela = document.createElement("dialog");
+        janela.className = "confirmar";
+        janela.setAttribute("aria-labelledby", "confirmar-titulo");
+        janela.innerHTML =
+            '<form method="dialog">' +
+            '<div class="confirmar-topo">' +
+            '<h2 class="confirmar-titulo" id="confirmar-titulo"></h2>' +
+            '<button value="nao" class="alerta-fechar" aria-label="Fechar">×</button>' +
+            "</div>" +
+            '<p class="confirmar-texto"></p>' +
+            '<div class="confirmar-acoes">' +
+            '<button value="nao" class="btn btn-secundario">Cancelar</button>' +
+            '<button value="sim" class="btn confirmar-sim"></button>' +
+            "</div></form>";
+        document.body.appendChild(janela);
+    }
+
+    // tom: "perigo" (vermelho), "ok" ou "aviso" (azul). Sem "aoConfirmar", é
+    // só um aviso, com um botão.
+    function abrirJanela(texto, rotulo, tom, aoConfirmar) {
+        montarJanela();
+        janela.classList.toggle("tom-ok", tom === "ok");
+        janela.classList.toggle("tom-aviso", tom === "aviso");
+        janela.querySelector(".confirmar-titulo").textContent = aoConfirmar && tom === "ok" ? "Confirmar" : "Atenção";
+        janela.querySelector(".confirmar-texto").textContent = texto;
+        const cancelar = janela.querySelector(".btn-secundario");
+        cancelar.hidden = !aoConfirmar;
         const sim = janela.querySelector(".confirmar-sim");
-        sim.textContent = form.dataset.confirmarBotao || "Confirmar";
-        sim.classList.toggle("btn-perigo", form.dataset.confirmarTom !== "ok");
+        sim.textContent = rotulo;
+        sim.classList.toggle("btn-perigo", tom === "perigo");
         janela.onclose = function () {
-            if (janela.returnValue === "sim") {
+            if (janela.returnValue === "sim" && aoConfirmar) aoConfirmar();
+        };
+        janela.returnValue = "";
+        if (!janela.open) janela.showModal();
+        (aoConfirmar ? cancelar : sim).focus();
+    }
+
+    function abrirConfirmacao(form) {
+        abrirJanela(
+            form.dataset.confirmar,
+            form.dataset.confirmarBotao || "Confirmar",
+            form.dataset.confirmarTom === "ok" ? "ok" : "perigo",
+            function () {
                 form.dataset.confirmado = "1";
                 form.requestSubmit ? form.requestSubmit() : form.submit();
             }
-        };
-        janela.returnValue = "";
-        janela.showModal();
-        janela.querySelector(".btn-secundario").focus();
+        );
     }
 
     // Clique fora da caixa fecha (como Cancelar).
@@ -73,7 +97,7 @@
         // para nada ser enviado depois de a caixa ou a conferência fechar.
         if (bipagensPendentes > 0) {
             e.preventDefault();
-            window.alert("Aguarde: ainda há leituras sendo enviadas.");
+            abrirJanela("Aguarde: ainda há leituras sendo enviadas.", "Entendi", "aviso");
             return;
         }
         if (form.dataset.confirmar && !form.dataset.confirmado) {
