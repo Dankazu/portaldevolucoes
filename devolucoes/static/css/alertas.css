@@ -104,16 +104,28 @@ ul.messagelist li.warning,
 ul.messagelist.alertas-flutuantes{
     position:fixed;
     top:12px;
-    left:50%;
+    right:12px;
+    left:12px;
     z-index:3000;
-    width:min(460px, calc(100% - 24px));
+    box-sizing:border-box;
+    width:auto;
+    max-width:460px;
     max-height:calc(100vh - 24px);
-    max-width:none;
-    margin:0;
+    margin:0 auto;
     padding:0;
     overflow-y:auto;
-    transform:translateX(-50%);
+    /* As telas animam a entrada dos blocos: a caixa de avisos não. */
+    animation:none;
+    transform:none;
     list-style:none;
+    /* Folga para a sombra; a área vazia não bloqueia cliques. */
+    padding-bottom:28px;
+    pointer-events:none;
+}
+
+.alertas-flutuantes .mensagem,
+ul.messagelist.alertas-flutuantes li{
+    pointer-events:auto;
 }
 
 .alertas-flutuantes .mensagem,
