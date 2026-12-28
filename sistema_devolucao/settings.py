@@ -91,6 +91,7 @@ MIDDLEWARE = [
     # Senha provisória: só abre a tela de troca de senha até trocar.
     'devolucoes.middleware.TrocaDeSenhaObrigatoriaMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'devolucoes.middleware.AcaoAbertaPorEnderecoMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 

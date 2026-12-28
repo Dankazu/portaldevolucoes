@@ -1,5 +1,6 @@
 from datetime import date
-from functools import wraps
+import logging
+import re
 
 from django.contrib import messages
 from django.db import IntegrityError, transaction
@@ -8,6 +9,7 @@ from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
 from .forms import (
@@ -35,6 +37,8 @@ from .models import (
 
 from .acesso import (
     devolucoes_visiveis,
+    eh_administrador,
+    exige,
     loja_do_usuario,
     lojas_visiveis,
     pode_abrir_solicitacao,
@@ -66,84 +70,29 @@ from .services.importar_xml import (
 )
 
 
-def somente_administrador(view):
-    """Regra provisória, até existirem os perfis de acesso."""
+# Regra provisória para o que ainda não tem perfil próprio.
+somente_administrador = exige(
+    eh_administrador,
+    "Somente administradores têm acesso a esta função."
+)
 
-    @wraps(view)
-    def verificar(request, *args, **kwargs):
+somente_quem_decide = exige(
+    pode_decidir,
+    "Somente o Operador ou o administrador aprova e reprova."
+)
 
-        if not request.user.is_superuser:
+somente_quem_abre_solicitacao = exige(
+    pode_abrir_solicitacao,
+    "Somente a loja abre e preenche a solicitação."
+)
 
-            messages.error(
-                request,
-                "Somente administradores têm acesso a esta função."
-            )
-
-            return redirect("home")
-
-        return view(request, *args, **kwargs)
-
-    return verificar
-
-
-def somente_quem_decide(view):
-    """Aprovar e reprovar: administrador e Operador."""
-
-    @wraps(view)
-    def verificar(request, *args, **kwargs):
-
-        if not pode_decidir(request.user):
-
-            messages.error(
-                request,
-                "Somente o Operador ou o administrador aprova e reprova."
-            )
-
-            return redirect("home")
-
-        return view(request, *args, **kwargs)
-
-    return verificar
+somente_quem_trata_xml = exige(
+    pode_tratar_xml,
+    "Somente o Operador ou o administrador trata o XML."
+)
 
 
-def somente_quem_abre_solicitacao(view):
-    """Abrir e preencher solicitação: a loja e o administrador."""
-
-    @wraps(view)
-    def verificar(request, *args, **kwargs):
-
-        if not pode_abrir_solicitacao(request.user):
-
-            messages.error(
-                request,
-                "Somente a loja abre e preenche a solicitação."
-            )
-
-            return redirect("home")
-
-        return view(request, *args, **kwargs)
-
-    return verificar
-
-
-def somente_quem_trata_xml(view):
-    """Importar/validar XML e divergências: administrador e Operador."""
-
-    @wraps(view)
-    def verificar(request, *args, **kwargs):
-
-        if not pode_tratar_xml(request.user):
-
-            messages.error(
-                request,
-                "Somente o Operador ou o administrador trata o XML."
-            )
-
-            return redirect("home")
-
-        return view(request, *args, **kwargs)
-
-    return verificar
+logger = logging.getLogger(__name__)
 
 
 def bipagem_por_tras(request):
@@ -208,21 +157,19 @@ def mensagem_xml(request, resultado):
         )
 
 
+def proximo_numero(codigos):
+    """O maior número já usado + 1 (código fora do padrão é ignorado)."""
+
+    numeros = (re.search(r"-(\d+)$", codigo or "") for codigo in codigos)
+
+    return max((int(n.group(1)) for n in numeros if n), default=0) + 1
+
+
 def gerar_codigo(tipo):
 
-    ultimo_codigo = Devolucao.objects.order_by(
-        "-criado_em"
-    ).first()
-
-    if ultimo_codigo:
-
-        numero = int(
-            ultimo_codigo.codigo_processo.split("-")[1]
-        ) + 1
-
-    else:
-
-        numero = 1
+    numero = proximo_numero(
+        Devolucao.objects.values_list("codigo_processo", flat=True).iterator()
+    )
 
     return f"{tipo}-{numero:04d}"
 
@@ -384,7 +331,7 @@ def analisar_divergencias(request):
     if filtros["status"]:
         devolucoes = devolucoes.filter(status=filtros["status"])
 
-    if filtros["loja"].isdigit():
+    if filtros["loja"].isdecimal() and len(filtros["loja"]) < 10:
         devolucoes = devolucoes.filter(loja_id=int(filtros["loja"]))
 
     for chave, campo in (("de", "data_solicitacao__gte"), ("ate", "data_solicitacao__lte")):
@@ -457,7 +404,9 @@ def divergencias_devolucao(request, devolucao_id):
 
     if request.method == "POST":
 
-        if ItemXMLOrigem.objects.filter(devolucao=devolucao).exists():
+        if devolucao.encerrada:
+            messages.error(request, "Esta devolução já foi enviada ao financeiro: a análise não muda mais.")
+        elif ItemXMLOrigem.objects.filter(devolucao=devolucao).exists():
             resultado = gerar_divergencias(devolucao)
             messages.success(
                 request,
@@ -556,21 +505,9 @@ def nova_solicitacao(request):
                 commit=False
             )
 
-            ultimo = (
-                SolicitacaoDevolucao.objects
-                .order_by("-id")
-                .first()
+            numero = proximo_numero(
+                SolicitacaoDevolucao.objects.values_list("codigo", flat=True).iterator()
             )
-
-            numero = 1
-
-            if ultimo:
-
-                numero = (
-                    int(
-                        ultimo.codigo.split("-")[1]
-                    ) + 1
-                )
 
             solicitacao.codigo = (
                 f"SOL-{numero:05d}"
@@ -580,7 +517,19 @@ def nova_solicitacao(request):
                 request.user
             )
 
-            solicitacao.save()
+            try:
+
+                with transaction.atomic():
+                    solicitacao.save()
+
+            except IntegrityError:
+
+                messages.error(
+                    request,
+                    "Outra solicitação foi criada ao mesmo tempo. Tente novamente."
+                )
+
+                return redirect("nova_solicitacao")
 
             messages.success(
 
@@ -1282,10 +1231,10 @@ def baixar_nota_xml(request, nota_id):
     if not nota.conteudo:
         raise Http404("Esta nota foi carregada antes do histórico: só os itens lidos foram guardados.")
 
-    nome = (nota.arquivo or f"NF-{nota.numero_nf or nota.id}.xml").replace('"', "")
+    nome = (nota.arquivo or f"NF-{nota.numero_nf or nota.id}.xml")
 
     resposta = HttpResponse(nota.conteudo, content_type="application/xml; charset=utf-8")
-    resposta["Content-Disposition"] = f'attachment; filename="{nome}"'
+    resposta["Content-Disposition"] = content_disposition_header(True, " ".join(nome.split()))
     return resposta
 
 @somente_quem_trata_xml
@@ -1366,6 +1315,15 @@ def validar_xml_devolucao(request, devolucao_id):
         id=devolucao_id
     )
 
+    if devolucao.encerrada:
+
+        messages.error(
+            request,
+            "Esta devolução já foi enviada ao financeiro: a validação não muda mais."
+        )
+
+        return redirect("visualizar_devolucao", devolucao_id=devolucao.id)
+
     possui_xml = ItemXMLOrigem.objects.filter(
         devolucao=devolucao
     ).exists()
@@ -1402,6 +1360,8 @@ def validar_xml_devolucao(request, devolucao_id):
         )
 
     except Exception:
+
+        logger.exception("Falha ao validar o XML da devolução %s", devolucao.codigo_processo)
 
         messages.error(
             request,

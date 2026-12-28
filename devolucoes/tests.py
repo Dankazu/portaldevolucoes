@@ -278,7 +278,10 @@ class FluxoTests(FluxoBase):
             "finalizar_solicitacao",
         ):
             resposta = self.client.get(reverse(nome, args=[solicitacao.id]))
-            self.assertEqual(resposta.status_code, 405)
+            # Por endereço a ação não roda: volta ao início com o aviso.
+            self.assertRedirects(resposta, reverse("home"), fetch_redirect_response=False)
+            solicitacao.refresh_from_db()
+            self.assertEqual(solicitacao.status, "EM_ANALISE")
 
     def test_nao_altera_itens_depois_de_enviar(self):
         solicitacao = self.em_analise()
@@ -3203,3 +3206,50 @@ class NotaQueNaoBateTests(EtapaFinanceiroTests):
             self.aceitar(usuario=usuario)
             self.assertEqual(self.devolucao.status, "AG_NOTA_BSG")
         self.assertNotContains(self.tela(self.comum), "Aceitar com diferença")
+
+
+@override_settings(STORAGES=STORAGES_TESTE)
+class RevisaoDeSegurancaTests(FluxoBase):
+
+    def _ler(self, texto):
+        from .services.importar_xml import XMLInvalido, _ler_nota
+        with self.assertRaises(XMLInvalido) as contexto:
+            _ler_nota(SimpleUploadedFile("n.xml", texto.encode()))
+        return str(contexto.exception)
+
+    def test_xml_com_dtd_ou_entidade_e_recusado(self):
+        erro = self._ler('<?xml version="1.0"?><!DOCTYPE a [<!ENTITY x "y">]><a>&x;</a>')
+        self.assertIn("não é um XML válido", erro)
+
+    def test_xml_com_quantidade_ou_campo_exagerado_e_recusado(self):
+        original = nota([("84263701", 2)], "90").read().decode()
+        self.assertIn("quantidade inválida", self._ler(original.replace("<qCom>2", "<qCom>1e30")))
+        self.assertIn("grande demais", self._ler(original.replace("84263701", "9" * 80)))
+
+    def test_foto_em_formato_nao_aceito_e_recusada(self):
+        from io import BytesIO
+        from PIL import Image
+        from .forms import FotoItemForm
+        for formato, vale in (("PNG", True), ("TIFF", False)):
+            saida = BytesIO()
+            Image.new("RGB", (8, 8), "red").save(saida, formato)
+            form = FotoItemForm({}, {"foto": SimpleUploadedFile("a.jpg", saida.getvalue())})
+            self.assertEqual(form.is_valid(), vale, formato)
+
+    def test_codigo_segue_o_maior_numero(self):
+        from .views import proximo_numero
+        self.assertEqual(proximo_numero(["DEVENX-0009", "DEVLOG-0002", "ANTIGO"]), 10)
+        self.assertEqual(proximo_numero([]), 1)
+
+    def test_acao_aberta_por_endereco_volta_ao_inicio(self):
+        resposta = self.client.get(reverse("aprovar_solicitacao", args=[1]))
+        self.assertRedirects(resposta, reverse("home"), fetch_redirect_response=False)
+
+    def test_devolucao_enviada_nao_e_revalidada(self):
+        devolucao = self.aprovada()
+        self.importar(devolucao, nota([("84263701", 2)], "90"))
+        devolucao.status = "NO_FINANCEIRO"
+        devolucao.save(update_fields=["status"])
+        for tela in ("validar_xml_devolucao", "divergencias_devolucao"):
+            resposta = self.client.post(reverse(tela, args=[devolucao.id]), follow=True)
+            self.assertContains(resposta, "não muda mais")

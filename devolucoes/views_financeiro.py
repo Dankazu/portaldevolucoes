@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
 from .acesso import (
@@ -87,9 +88,9 @@ def baixar_nota_bsg(request, nota_id):
         id=nota_id,
     )
 
-    nome = (nota.arquivo or f"NF-BSG-{nota.numero_nf or nota.id}.xml").replace('"', "")
+    nome = (nota.arquivo or f"NF-BSG-{nota.numero_nf or nota.id}.xml")
     resposta = HttpResponse(nota.conteudo, content_type="application/xml; charset=utf-8")
-    resposta["Content-Disposition"] = f'attachment; filename="{nome}"'
+    resposta["Content-Disposition"] = content_disposition_header(True, " ".join(nome.split()))
     return resposta
 
 

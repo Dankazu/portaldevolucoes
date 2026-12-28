@@ -6,7 +6,6 @@
   faz o ajuste forçado de quantidade (registrado com quem e quando).
 """
 
-from functools import wraps
 
 from django.contrib import messages
 from django.http import Http404
@@ -15,6 +14,7 @@ from django.views.decorators.http import require_POST
 
 from .acesso import (
     devolucoes_visiveis,
+    exige,
     pode_ajustar_conferencia,
     pode_conferir_fisico,
     pode_ver_conferencia,
@@ -45,23 +45,7 @@ from .views import bipagem_por_tras
 ROTULOS = dict(ItemConferencia.RESULTADO_CHOICES)
 
 
-def _exige(regra, mensagem):
-
-    def decorador(view):
-
-        @wraps(view)
-        def verificar(request, *args, **kwargs):
-
-            if not regra(request.user):
-                messages.error(request, mensagem)
-                return redirect("home")
-
-            return view(request, *args, **kwargs)
-
-        return verificar
-
-    return decorador
-
+_exige = exige
 
 somente_conferente = _exige(
     pode_conferir_fisico,

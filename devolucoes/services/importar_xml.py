@@ -1,7 +1,9 @@
 import hashlib
-import xml.etree.ElementTree as ET
 from decimal import Decimal, InvalidOperation
 
+from xml.etree.ElementTree import ParseError
+
+from defusedxml.ElementTree import fromstring as ler_xml
 from django.db import transaction
 
 from django.db.models import Sum
@@ -18,6 +20,10 @@ from .comparador import gerar_divergencias, normalizar_sku
 
 
 NS = {"nfe": "http://www.portalfiscal.inf.br/nfe"}
+
+
+# Acima disso é erro de digitação ou arquivo adulterado.
+QUANTIDADE_MAXIMA = 1_000_000
 
 
 class XMLInvalido(Exception):
@@ -40,6 +46,7 @@ def _ler_quantidade(texto, nome):
         quantidade is None
         or not quantidade.is_finite()
         or quantidade <= 0
+        or quantidade > QUANTIDADE_MAXIMA
         or quantidade != quantidade.to_integral_value()
     ):
         raise XMLInvalido(f"{nome}: quantidade inválida ({texto or 'vazia'}).")
@@ -65,8 +72,9 @@ def _ler_nota(arquivo):
     conteudo = arquivo.read()
 
     try:
-        raiz = ET.fromstring(conteudo)
-    except (ET.ParseError, LookupError, ValueError):
+        # NF-e não tem DTD: arquivo com DTD ou entidades é recusado.
+        raiz = ler_xml(conteudo, forbid_dtd=True)
+    except (ParseError, LookupError, ValueError):
         raise XMLInvalido(f"{nome}: o arquivo não é um XML válido.")
 
     numero_nf = _texto(raiz, ".//nfe:ide/nfe:nNF")
@@ -84,20 +92,29 @@ def _ler_nota(arquivo):
         if not sku:
             raise XMLInvalido(f"{nome}: há um item sem código de produto.")
 
+        ean = _texto(produto, "nfe:cEAN")
+        cfop = _texto(produto, "nfe:CFOP")
+
+        if len(numero_nf) > 50 or len(sku) > 50 or len(ean) > 50 or len(cfop) > 10:
+            raise XMLInvalido(f"{nome}: há um campo grande demais para uma NF-e.")
+
         itens.append({
             "numero_nf": numero_nf,
             "sku": sku,
-            "ean": _texto(produto, "nfe:cEAN"),
-            "cfop": _texto(produto, "nfe:CFOP"),
+            "ean": ean,
+            "cfop": cfop,
             "quantidade": _ler_quantidade(
                 _texto(produto, "nfe:qCom"), nome
             ),
-            "arquivo_xml": nome,
+            "arquivo_xml": nome[:255],
         })
 
     # A chave de acesso identifica a nota mesmo com outro nome de arquivo.
     nota = raiz.find(".//nfe:infNFe", NS)
     chave = nota.get("Id") if nota is not None else None
+
+    if chave and len(chave) > 64:
+        raise XMLInvalido(f"{nome}: chave de acesso inválida.")
 
     return chave or hashlib.sha256(conteudo).hexdigest(), itens, _como_texto(conteudo)
 

@@ -10,6 +10,11 @@
   seu perfil (sem XML). Sem loja ligada, não vê nada.
 """
 
+from functools import wraps
+
+from django.contrib import messages
+from django.shortcuts import redirect
+
 from .models import Devolucao, Loja, PerfilUsuario, SolicitacaoDevolucao
 
 
@@ -112,6 +117,25 @@ def recebimento_cego(user):
     """Conferente confere às cegas: não vê faturado, solicitado nem resultado."""
 
     return papel_do_usuario(user) == PerfilUsuario.CONFERENTE
+
+
+def exige(regra, mensagem):
+    """Decorador de tela: quem não passa na regra volta ao início com o motivo."""
+
+    def decorador(view):
+
+        @wraps(view)
+        def verificar(request, *args, **kwargs):
+
+            if not regra(request.user):
+                messages.error(request, mensagem)
+                return redirect("home")
+
+            return view(request, *args, **kwargs)
+
+        return verificar
+
+    return decorador
 
 
 def sem_loja(user):

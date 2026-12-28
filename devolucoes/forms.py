@@ -180,7 +180,8 @@ def reduzir_foto(arquivo):
     arquivo.seek(0)
 
     try:
-        imagem = Image.open(arquivo)
+        # Só estes leitores: os demais formatos do Pillow nem são abertos.
+        imagem = Image.open(arquivo, formats=("JPEG", "PNG", "WEBP"))
         largura, altura = imagem.size
         if largura * altura > FOTO_PIXELS_MAXIMO:
             raise forms.ValidationError(
@@ -206,12 +207,10 @@ def reduzir_foto(arquivo):
 
 class FotoItemForm(forms.Form):
 
-    foto = forms.ImageField(
-        error_messages={
-            "required": "Selecione uma foto.",
-            "invalid_image": "O arquivo enviado não é uma imagem válida.",
-            "invalid_extension": "Envie uma imagem JPG ou PNG.",
-        }
+    # FileField, e não ImageField: o ImageField abre o arquivo com todos os
+    # leitores do Pillow antes de qualquer conferência nossa.
+    foto = forms.FileField(
+        error_messages={"required": "Selecione uma foto."}
     )
 
     def clean_foto(self):

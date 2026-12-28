@@ -1,6 +1,7 @@
 import re
 
 import pandas as pd
+from django.db import transaction
 
 from devolucoes.models import Produto
 
@@ -60,6 +61,7 @@ def ler_planilha(arquivo):
     return df
 
 
+@transaction.atomic
 def importar_produtos(arquivo):
 
     df = ler_planilha(arquivo)
@@ -93,7 +95,10 @@ def importar_produtos(arquivo):
             continue
 
         # Linha sem SKU, ou SKU repetido na mesma planilha, conta como erro.
-        if not sku or sku in vistos:
+        if not sku or sku in vistos or any(
+            len(valor) > Produto._meta.get_field(campo).max_length
+            for campo, valor in (("sku", sku), ("ean", ean), ("familia", familia))
+        ):
             erros += 1
             continue
 
