@@ -26,6 +26,7 @@ def normalizar_sku(sku):
 
 
 @transaction.atomic
+@transaction.atomic
 def gerar_divergencias(devolucao):
     """
     Compara os itens da devolução aprovada

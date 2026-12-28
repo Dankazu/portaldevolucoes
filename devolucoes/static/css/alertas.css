@@ -168,6 +168,10 @@ ul.messagelist.alertas-flutuantes li{
 }
 
 /* Janela de confirmação e de aviso. */
+dialog.confirmar [hidden]{
+    display:none;
+}
+
 .confirmar-topo{
     display:flex;
     align-items:center;

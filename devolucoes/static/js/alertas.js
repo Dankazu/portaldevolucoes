@@ -1,10 +1,10 @@
 // Mensagens do portal e da Administração: flutuam no topo, com botão de
-// fechar. Sucesso e informação somem logo; erro e atenção ficam mais tempo.
+// fechar. Sucesso e informação somem sozinhos; erro e atenção ficam.
 (function () {
     "use strict";
 
     const caixa = document.getElementById("mensagens")
-        || document.querySelector("ul.messagelist");
+        || document.querySelector("ul.messagelist:not([id])");
     if (!caixa) return;
 
     function preparar(item) {
@@ -25,11 +25,12 @@
         fechar.addEventListener("click", function () { item.remove(); });
         item.appendChild(fechar);
 
-        // Falha de leitura na bipagem fica até a peça ser bipada de novo.
-        if (item.classList.contains("bipagem-falhas")) return;
+        // Erro e atenção ficam até fechar (ou até a próxima leitura): quem
+        // está bipando pode estar olhando para a caixa.
+        if (grave) return;
 
         // Texto comprido ganha tempo para ser lido; o mouse ou o dedo segura.
-        const tempo = Math.max(grave ? 9000 : 4000, texto.length * 70);
+        const tempo = Math.max(4000, texto.length * 70);
         let relogio = window.setTimeout(function () { item.remove(); }, tempo);
         ["pointerenter", "pointerdown", "focusin"].forEach(function (nome) {
             item.addEventListener(nome, function () { window.clearTimeout(relogio); });
