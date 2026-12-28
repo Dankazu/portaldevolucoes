@@ -45,16 +45,6 @@ class PadraoAdmin(admin.ModelAdmin):
     empty_value_display = "-"
 
 
-class PadraoAdmin(PadraoAdmin):
-    """Padrão de todas as abas da Administração: busca no topo,
-    filtros na mesma ordem (status, tipo, loja, data) e 50 linhas
-    por página."""
-
-    list_per_page = 50
-
-    empty_value_display = "-"
-
-
 class FotoItemSolicitacaoInline(
     admin.TabularInline
 ):

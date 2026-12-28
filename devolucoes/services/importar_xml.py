@@ -95,7 +95,7 @@ def _ler_nota(arquivo):
         ean = _texto(produto, "nfe:cEAN")
         cfop = _texto(produto, "nfe:CFOP")
 
-        if len(numero_nf) > 50 or len(sku) > 50 or len(ean) > 50 or len(cfop) > 10:
+        if len(numero_nf) > 50 or len(sku) > 50 or len(ean) > 20 or len(cfop) > 10:
             raise XMLInvalido(f"{nome}: há um campo grande demais para uma NF-e.")
 
         itens.append({
